@@ -13,6 +13,10 @@ export default [
         loadComponent: () => import('./login/login').then((m) => m.Login),
       },
       {
+        path: 'signed-in',
+        loadComponent: () => import('./login/signed-in').then((m) => m.SignedIn),
+      },
+      {
         path: '',
         component: Workspace,
         children: [
