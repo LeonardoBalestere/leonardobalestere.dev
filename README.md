@@ -48,24 +48,23 @@ The funnel (`/funnel`) reads its settings from `src/environments/`, swapped by t
 Without a signed-in owner, the funnel always shows the demo with sample data, in every configuration. Tokens are kept in `sessionStorage`, so they are per tab and end with it.
 
 ### Funnel against the local API
-The backend is [job-funnel](https://github.com/LeonardoBalestere/job-funnel). In its root, put a SQL Server password in `.env` (`MSSQL_SA_PASSWORD=...`, git-ignored), then:
+The funnel needs the [job-funnel](https://github.com/LeonardoBalestere/job-funnel) API running locally first. How to start it is in job-funnel's README (plain local run) and in its `infra/local/README.md` (with the Cognito pool emulated by LocalStack).
+
+With the plain local API running:
 
 ```bash
-docker compose up --build          # SQL Server, migrations, API on http://localhost:5024
+npm start
 ```
 
-Here, `npm start`, open `http://localhost:4200/funnel/login` and click **Entrar**: the API issues an owner token, valid until it restarts, and the board reads and writes your local database.
+Open `http://localhost:4200/funnel/login` and click **Sign in**: the API issues an owner token, valid until it restarts, and the board reads and writes your local database.
 
-To work on the real sign-in flow instead, use the Cognito pool emulated by LocalStack, as job-funnel's `infra/local/README.md` describes: add `LOCALSTACK_AUTH_TOKEN` (a LocalStack plan with Cognito) and `OWNER_PASSWORD` to the same `.env`, then:
+With the LocalStack setup running, to work on the real sign-in flow:
 
 ```bash
-# in job-funnel
-docker compose -f compose.yaml -f compose.localstack.yaml up --build
-# here
 npx ng serve -c localstack
 ```
 
-**Entrar** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with your `OWNER_PASSWORD`, and `/funnel/signed-in` exchanges the code for the token.
+**Sign in** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with the `OWNER_PASSWORD` set in job-funnel's `.env`, and `/funnel/signed-in` exchanges the code for the token.
 
 ### Production
 `environment.ts` keeps `apiUrl: null`, so the deployed site shows only the demo. To turn on the owner's sign-in there, set `apiUrl` to the API's public URL and `auth` to `{ kind: 'cognito', hostedUi, clientId, redirectUri }` with the values of `terraform output sign_in` in job-funnel's `infra/base`. The API must allow this site's origin (`Cors__AllowedOrigin`) and the pool must list the callback.
