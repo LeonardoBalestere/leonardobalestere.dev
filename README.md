@@ -1,6 +1,5 @@
 # Personal Portfolio - Leonardo Balestere
 
-[![Build Status](https://github.com/leonardobalestere/leonardobalestere.github.io/workflows/Deploy%20to%20GitHub%20Pages/badge.svg)](https://github.com/leonardobalestere/leonardobalestere.github.io/actions)
 [![Angular](https://img.shields.io/badge/Angular-22-DD0031.svg?style=flat&logo=angular&logoColor=white)](https://angular.dev/)
 [![Sass](https://img.shields.io/badge/SCSS-CC6699?style=flat&logo=sass&logoColor=white)](https://sass-lang.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
@@ -22,37 +21,60 @@ The application is a high-performance Single Page Application (SPA) built with a
 * **Framework:** Angular 22 (standalone components, Signals)
 * **Styling:** SCSS with design tokens (CSS custom properties)
 * **Typography:** Space Grotesk, Manrope & JetBrains Mono (Google Fonts)
-* **Deployment & CI/CD:** GitHub Actions & GitHub Pages
+* **Deployment & CI/CD:** GitHub Actions & Azure Static Web Apps
 * **Code Quality:** Prettier and strict TypeScript configurations.
 
 ## ⚙️ Local Development
-To run this project locally, ensure you have [Node.js](https://nodejs.org/) and [Angular CLI](https://angular.dev/tools/cli) installed.
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/leonardobalestere/leonardobalestere.github.io.git
-   cd leonardobalestere.github.io
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Run the development server:**
-   ```bash
-   ng serve
-   ```
-   Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
-
-### Funnel against the local API
-`ng serve` uses `src/environments/environment.development.ts`, which points the funnel (`/funnel`) at the job-funnel API on `http://localhost:5024` and signs in through its development issuer (`POST /dev/token`), with no Cognito. Start the API first, from the job-funnel repository:
+Requires Node.js and npm (the version in `packageManager`).
 
 ```bash
-docker compose up --build
+git clone https://github.com/leonardobalestere/leonardobalestere.dev.git
+cd leonardobalestere.dev
+npm ci
+npm start          # ng serve, development configuration, http://localhost:4200
+npm test           # Vitest
+npm run build      # production build in dist/portfolio/browser
 ```
 
-Then `npm start`, open `http://localhost:4200/funnel/login` and click **Entrar**. Without signing in, the funnel shows the demo with sample data. The production build (`ng build`) uses `src/environments/environment.ts`, where `apiUrl` is `null`, so production stays in demo mode until the Cognito values from `terraform output sign_in` are filled in there.
+### Environments
+The funnel (`/funnel`) reads its settings from `src/environments/`, swapped by the Angular configuration in use:
+
+| Configuration | File | API | Owner sign-in |
+|---|---|---|---|
+| `production` (`npm run build`) | `environment.ts` | `null` | none: demo only |
+| `development` (`npm start`) | `environment.development.ts` | `http://localhost:5024` | the API's `POST /dev/token` |
+| `localstack` (`npx ng serve -c localstack`) | `environment.localstack.ts` | `http://localhost:5024` | Cognito emulated in LocalStack, code flow with PKCE |
+
+Without a signed-in owner, the funnel always shows the demo with sample data, in every configuration. Tokens are kept in `sessionStorage`, so they are per tab and end with it.
+
+### Funnel against the local API
+The backend is [job-funnel](https://github.com/LeonardoBalestere/job-funnel). In its root, put a SQL Server password in `.env` (`MSSQL_SA_PASSWORD=...`, git-ignored), then:
+
+```bash
+docker compose up --build          # SQL Server, migrations, API on http://localhost:5024
+```
+
+Here, `npm start`, open `http://localhost:4200/funnel/login` and click **Entrar**: the API issues an owner token, valid until it restarts, and the board reads and writes your local database.
+
+To work on the real sign-in flow instead, set up the emulated pool once as described in job-funnel's `infra/local/README.md` (LocalStack with Cognito, `terraform apply` in `infra/local`, the owner's password in `infra/local/terraform.tfvars`). Then:
+
+```bash
+# in job-funnel
+lstk start
+docker compose -f compose.yaml -f compose.localstack.yaml up --build
+# here
+npx ng serve -c localstack
+```
+
+**Entrar** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with the password you chose, and `/funnel/signed-in` exchanges the code for the token.
+
+### Production
+`environment.ts` keeps `apiUrl: null`, so the deployed site shows only the demo. To turn on the owner's sign-in there, set `apiUrl` to the API's public URL and `auth` to `{ kind: 'cognito', hostedUi, clientId, redirectUri }` with the values of `terraform output sign_in` in job-funnel's `infra/base`. The API must allow this site's origin (`Cors__AllowedOrigin`) and the pool must list the callback.
+
+### Known gaps
+* The dashboard shows sample numbers: the Dashboard service that will serve them does not exist yet.
+* The board has no *Accepted* column (shown as *Offer*) and no *Duplicate* discard reason (shown as *not interested*).
+* The API's list carries no transition history, so each card's history is rebuilt from its creation, application and last update dates.
 
 ## 🏗️ Architecture & Project Structure
 The application follows a modular, component-per-section architecture with all content centralized in a single typed data source:
@@ -60,6 +82,7 @@ The application follows a modular, component-per-section architecture with all c
 ```text
 src/
  ├── app/
+ │    ├── funnel/        # Job funnel: login, kanban, dashboard; data/ talks to the API or the demo
  │    ├── components/    # One standalone component per section
  │    │    ├── header/   # Sticky nav, mobile menu, PT/EN & theme toggles
  │    │    ├── hero/     # Bento hero (intro, availability, education)
@@ -72,16 +95,13 @@ src/
  │    ├── language.ts    # LanguageService (signal + localStorage persistence)
  │    ├── theme.ts       # ThemeService (dark/light, signal + persistence)
  │    └── app.ts         # Root component composing the sections
+ ├── environments/      # Per-configuration API and sign-in settings
  ├── styles.scss         # Design tokens (dark/light) and shared layout
  └── index.html          # Fonts, meta and PT-BR defaults
 ```
 
 ## 🔄 CI/CD Pipeline
-This project utilizes **GitHub Actions** for continuous integration and continuous deployment.
-Every push to the `main` branch triggers a workflow that:
-1. Installs dependencies.
-2. Builds the Angular application in production mode (`ng build --configuration production`).
-3. Deploys the static artifacts to the `gh-pages` branch for hosting.
+GitHub Actions builds the production configuration (`npm ci`, `npm run build`) and deploys `dist/portfolio/browser` to **Azure Static Web Apps**: every pull request gets a preview environment, closed with the pull request, and every push to `main` goes live. SonarQube Cloud analyses each pull request.
 
 ## 📄 License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
