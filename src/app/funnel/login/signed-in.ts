@@ -1,11 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { injectFunnelText } from '../funnel.i18n';
+import { FunnelSession } from '../data/funnel-session';
 
 /**
  * Rota para onde o user pool do Cognito devolve o navegador com o código de autorização.
- * Por enquanto só mostra o código, para validar o login com o roteiro do infra/README.md §5;
- * a troca pelo token (PKCE) entra aqui quando o front falar com a API.
+ * Com o Cognito configurado no ambiente, troca o código pelo token (PKCE) e entra no funil;
+ * sem ele, só mostra o código, para validar o login com o roteiro do infra/README.md §5.
  */
 @Component({
   selector: 'app-signed-in',
@@ -14,7 +15,12 @@ import { injectFunnelText } from '../funnel.i18n';
     <main class="wrap">
       <section class="card box">
         <span class="mono-kicker">{{ t().signedIn.kicker }}</span>
-        @if (code) {
+        @if (exchangeError()) {
+          <h1>{{ t().signedIn.error }}</h1>
+          <p class="mono">{{ exchangeError() }}</p>
+        } @else if (code && exchanging) {
+          <h1>{{ t().signedIn.title }}</h1>
+        } @else if (code) {
           <h1>{{ t().signedIn.title }}</h1>
           <p>{{ t().signedIn.text }}</p>
           <label class="field">
@@ -87,14 +93,27 @@ import { injectFunnelText } from '../funnel.i18n';
     }
   `,
 })
-export class SignedIn {
+export class SignedIn implements OnInit {
   protected readonly t = injectFunnelText();
+  private readonly session = inject(FunnelSession);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
 
   protected readonly code = this.params.get('code');
   protected readonly error = this.params.get('error');
   protected readonly errorDescription = this.params.get('error_description');
   protected readonly copied = signal(false);
+  protected readonly exchanging = this.session.auth.kind === 'cognito' && this.session.canSignIn;
+  protected readonly exchangeError = signal<string | null>(null);
+
+  async ngOnInit(): Promise<void> {
+    if (!this.code || !this.exchanging) return;
+    try {
+      await this.session.completeCognitoSignIn(this.code);
+      window.location.assign('/funnel/dashboard');
+    } catch (error) {
+      this.exchangeError.set(error instanceof Error ? error.message : String(error));
+    }
+  }
 
   protected select(event: FocusEvent): void {
     (event.target as HTMLInputElement).select();

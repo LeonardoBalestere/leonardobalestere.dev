@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { injectFunnelText } from '../funnel.i18n';
+import { FunnelSession } from '../data/funnel-session';
 
 @Component({
   selector: 'app-login',
@@ -11,10 +12,20 @@ import { injectFunnelText } from '../funnel.i18n';
         <span class="mono-kicker">{{ t().login.kicker }}</span>
         <h1>{{ t().login.title }}</h1>
         <p>{{ t().login.text }}</p>
-        <button type="button" class="btn btn-primary" disabled aria-describedby="login-note">
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!session.canSignIn || busy()"
+          aria-describedby="login-note"
+          (click)="signIn()"
+        >
           {{ t().login.cognito }}
         </button>
-        <p class="note" id="login-note">{{ t().login.unavailable }}</p>
+        @if (!session.canSignIn) {
+          <p class="note" id="login-note">{{ t().login.unavailable }}</p>
+        } @else if (failure()) {
+          <p class="note" id="login-note" role="alert">{{ failure() }}</p>
+        }
         <div class="sep">{{ t().login.or }}</div>
         <a class="btn btn-ghost" routerLink="/funnel/dashboard">{{ t().login.demo }}</a>
         <p class="fine">{{ t().login.fine }}</p>
@@ -80,4 +91,21 @@ import { injectFunnelText } from '../funnel.i18n';
 })
 export class Login {
   protected readonly t = injectFunnelText();
+  protected readonly session = inject(FunnelSession);
+  protected readonly busy = signal(false);
+  protected readonly failure = signal<string | null>(null);
+
+  protected async signIn(): Promise<void> {
+    this.busy.set(true);
+    this.failure.set(null);
+    try {
+      if ((await this.session.signIn()) === 'signed-in') {
+        // Recarrega para o funil nascer já falando com a API, não com a demonstração.
+        window.location.assign('/funnel/dashboard');
+      }
+    } catch (error) {
+      this.failure.set(error instanceof Error ? error.message : String(error));
+      this.busy.set(false);
+    }
+  }
 }

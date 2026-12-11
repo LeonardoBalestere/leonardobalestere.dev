@@ -35,10 +35,10 @@ export class Kanban implements OnDestroy {
   protected readonly sort = signal<SortKey>('fit');
 
   protected readonly overStage = signal<Stage | null>(null);
-  protected readonly selectedId = signal<number | null>(null);
+  protected readonly selectedId = signal<string | null>(null);
   protected readonly pendingDiscard = signal<Job | null>(null);
   protected readonly toast = signal('');
-  private draggedId: number | null = null;
+  private draggedId: string | null = null;
   private toastTimer?: ReturnType<typeof setTimeout>;
 
   protected readonly channels = computed(() =>

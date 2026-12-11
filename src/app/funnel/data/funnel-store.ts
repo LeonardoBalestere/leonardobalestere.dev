@@ -45,7 +45,7 @@ export class FunnelStore {
   }
 
   /** Muda o status. Descartar exige motivo. */
-  async move(id: number, stage: Stage, reason?: DiscardReason): Promise<void> {
+  async move(id: string, stage: Stage, reason?: DiscardReason): Promise<void> {
     if (stage === 'discarded' && !reason) {
       throw new Error('Descartar uma vaga exige motivo.');
     }
@@ -66,7 +66,7 @@ export class FunnelStore {
     await this.api.moveJob(id, stage, reason);
   }
 
-  async saveNotes(id: number, notes: string): Promise<void> {
+  async saveNotes(id: string, notes: string): Promise<void> {
     this.jobs.update((jobs) => jobs.map((job) => (job.id === id ? { ...job, notes } : job)));
     await this.api.saveNotes(id, notes);
   }

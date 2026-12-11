@@ -70,7 +70,7 @@ const pt = {
     moved: (company: string, from: string, to: string) => `${company}: ${from} → ${to}`,
   },
   job: {
-    id: (id: number) => `// vaga #${id}`,
+    id: (id: string) => `// vaga #${id.slice(0, 8)}`,
     close: 'Fechar',
     status: 'Status',
     openPosting: 'Abrir anúncio ↗',
@@ -218,7 +218,7 @@ const en: FunnelText = {
     moved: (company, from, to) => `${company}: ${from} → ${to}`,
   },
   job: {
-    id: (id) => `// job #${id}`,
+    id: (id) => `// job #${id.slice(0, 8)}`,
     close: 'Close',
     status: 'Status',
     openPosting: 'Open posting ↗',
