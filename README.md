@@ -56,17 +56,16 @@ docker compose up --build          # SQL Server, migrations, API on http://local
 
 Here, `npm start`, open `http://localhost:4200/funnel/login` and click **Entrar**: the API issues an owner token, valid until it restarts, and the board reads and writes your local database.
 
-To work on the real sign-in flow instead, set up the emulated pool once as described in job-funnel's `infra/local/README.md` (LocalStack with Cognito, `terraform apply` in `infra/local`, the owner's password in `infra/local/terraform.tfvars`). Then:
+To work on the real sign-in flow instead, use the Cognito pool emulated by LocalStack, as job-funnel's `infra/local/README.md` describes: add `LOCALSTACK_AUTH_TOKEN` (a LocalStack plan with Cognito) and `OWNER_PASSWORD` to the same `.env`, then:
 
 ```bash
 # in job-funnel
-lstk start
 docker compose -f compose.yaml -f compose.localstack.yaml up --build
 # here
 npx ng serve -c localstack
 ```
 
-**Entrar** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with the password you chose, and `/funnel/signed-in` exchanges the code for the token.
+**Entrar** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with your `OWNER_PASSWORD`, and `/funnel/signed-in` exchanges the code for the token.
 
 ### Production
 `environment.ts` keeps `apiUrl: null`, so the deployed site shows only the demo. To turn on the owner's sign-in there, set `apiUrl` to the API's public URL and `auth` to `{ kind: 'cognito', hostedUi, clientId, redirectUri }` with the values of `terraform output sign_in` in job-funnel's `infra/base`. The API must allow this site's origin (`Cors__AllowedOrigin`) and the pool must list the callback.
