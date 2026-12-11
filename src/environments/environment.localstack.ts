@@ -9,7 +9,7 @@ export const environment: FunnelEnvironment = {
   apiUrl: 'http://localhost:5024',
   auth: {
     kind: 'cognito',
-    hostedUi: 'http://localhost.localstack.cloud:4566/_aws/cognito-idp',
+    hostedUi: 'https://localhost.localstack.cloud:4566/_aws/cognito-idp',
     clientId: 'funnel-local',
     redirectUri: 'http://localhost:4200/funnel/signed-in',
   },
