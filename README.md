@@ -45,6 +45,15 @@ To run this project locally, ensure you have [Node.js](https://nodejs.org/) and 
    ```
    Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
 
+### Funnel against the local API
+`ng serve` uses `src/environments/environment.development.ts`, which points the funnel (`/funnel`) at the job-funnel API on `http://localhost:5024` and signs in through its development issuer (`POST /dev/token`), with no Cognito. Start the API first, from the job-funnel repository:
+
+```bash
+docker compose up --build
+```
+
+Then `npm start`, open `http://localhost:4200/funnel/login` and click **Entrar**. Without signing in, the funnel shows the demo with sample data. The production build (`ng build`) uses `src/environments/environment.ts`, where `apiUrl` is `null`, so production stays in demo mode until the Cognito values from `terraform output sign_in` are filled in there.
+
 ## 🏗️ Architecture & Project Structure
 The application follows a modular, component-per-section architecture with all content centralized in a single typed data source:
 

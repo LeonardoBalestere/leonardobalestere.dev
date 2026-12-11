@@ -37,7 +37,7 @@ function job(seed: JobSeed): Job {
 export function createSampleJobs(): Job[] {
   return [
     job({
-      id: 101,
+      id: '101',
       title: 'Desenvolvedor .NET Pleno',
       company: 'Nuvem Pagamentos',
       fit: 88,
@@ -50,7 +50,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 0]),
     }),
     job({
-      id: 102,
+      id: '102',
       title: 'Backend C# Sênior',
       company: 'Órbita Saúde',
       fit: 74,
@@ -62,7 +62,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 0]),
     }),
     job({
-      id: 103,
+      id: '103',
       title: 'Engenheiro de Software .NET',
       company: 'Trilha Logística',
       fit: 61,
@@ -74,7 +74,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 1]),
     }),
     job({
-      id: 104,
+      id: '104',
       title: 'Full Stack .NET / Angular',
       company: 'Cerrado Agro Tech',
       fit: 82,
@@ -86,7 +86,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 1]),
     }),
     job({
-      id: 105,
+      id: '105',
       title: 'Desenvolvedor C# Pleno',
       company: 'Banco Ipê Digital',
       fit: 91,
@@ -98,7 +98,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 4], ['toApply', 2]),
     }),
     job({
-      id: 106,
+      id: '106',
       title: 'Dev Backend .NET',
       company: 'Lume Educação',
       fit: 69,
@@ -110,7 +110,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 5], ['toApply', 3]),
     }),
     job({
-      id: 107,
+      id: '107',
       title: 'Software Engineer (.NET)',
       company: 'Atlas Seguros',
       fit: 85,
@@ -122,7 +122,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 15], ['toApply', 13], ['applied', 11]),
     }),
     job({
-      id: 108,
+      id: '108',
       title: 'Desenvolvedor .NET Sênior',
       company: 'Pátio Varejo',
       fit: 78,
@@ -134,7 +134,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 12], ['applied', 9]),
     }),
     job({
-      id: 109,
+      id: '109',
       title: 'Backend Engineer',
       company: 'Faro Analytics',
       fit: 72,
@@ -146,7 +146,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 10], ['toApply', 9], ['applied', 8]),
     }),
     job({
-      id: 110,
+      id: '110',
       title: 'Dev .NET Pleno',
       company: 'Vila Condomínios',
       fit: 66,
@@ -158,7 +158,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 4], ['applied', 3]),
     }),
     job({
-      id: 111,
+      id: '111',
       title: 'Desenvolvedor .NET Pleno',
       company: 'Rota Fretes',
       fit: 89,
@@ -172,7 +172,7 @@ export function createSampleJobs(): Job[] {
       notes: 'Recrutadora: Ana. Faixa salarial informada na primeira conversa.',
     }),
     job({
-      id: 112,
+      id: '112',
       title: 'Engenheiro Backend C#',
       company: 'Selo Fintech',
       fit: 83,
@@ -185,7 +185,7 @@ export function createSampleJobs(): Job[] {
       nextInterview: { kind: 'culture', at: daysAhead(1, 10) },
     }),
     job({
-      id: 113,
+      id: '113',
       title: 'Desenvolvedor .NET Sênior',
       company: 'Quadra Imóveis',
       fit: 80,
@@ -197,7 +197,7 @@ export function createSampleJobs(): Job[] {
       history: path(['new', 30], ['applied', 27], ['interview', 15], ['offer', 2]),
     }),
     job({
-      id: 114,
+      id: '114',
       title: 'Dev .NET (presencial SP)',
       company: 'Grupo Torre',
       fit: 42,
@@ -210,7 +210,7 @@ export function createSampleJobs(): Job[] {
       discardReason: 'notInterested',
     }),
     job({
-      id: 115,
+      id: '115',
       title: 'Backend Java/.NET',
       company: 'Delta Telecom',
       fit: 55,
