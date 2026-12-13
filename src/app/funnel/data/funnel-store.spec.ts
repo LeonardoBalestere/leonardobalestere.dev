@@ -165,8 +165,11 @@ describe('FunnelStore Status changes', () => {
     fitReason: '',
     channel: 'LinkedIn',
     origin: 'manual',
-    requiredTerms: [],
-    niceToHaveTerms: [],
+    terms: [],
+    workMode: 'remote',
+    level: '',
+    international: false,
+    salaryText: '',
     stage: 'toApply',
     createdAt: '2026-12-01T10:00:00Z',
     history: [

@@ -35,7 +35,11 @@ import { HistoryState, NotesState } from '../data/funnel-store';
       </div>
 
       <div class="controls">
-        <span class="fit" [class]="fitClass()">fit {{ job().fit }}</span>
+        @if (job().fit !== null) {
+          <span class="fit" [class]="fitClass()">fit {{ job().fit }}</span>
+        } @else {
+          <span class="fit none">{{ t().job.noFit }}</span>
+        }
         <select
           class="field"
           [attr.aria-label]="t().job.status"
@@ -54,20 +58,42 @@ import { HistoryState, NotesState } from '../data/funnel-store';
         </a>
       </div>
 
-      <div class="reason">
-        <span class="mono-kicker">{{ t().job.fitReason }}</span>
-        <p>{{ job().fitReason }}</p>
-      </div>
+      @if (job().fit !== null && job().fitReason) {
+        <div class="reason">
+          <span class="mono-kicker">{{ t().job.fitReason }}</span>
+          <p>{{ job().fitReason }}</p>
+        </div>
+      }
 
       <dl>
         <dt>{{ t().job.channel }}</dt>
         <dd>{{ job().channel }}</dd>
         <dt>{{ t().job.origin }}</dt>
         <dd>{{ t().origins[job().origin] }}</dd>
-        <dt>{{ t().job.required }}</dt>
-        <dd>{{ job().requiredTerms.join(', ') || '—' }}</dd>
-        <dt>{{ t().job.niceToHave }}</dt>
-        <dd>{{ job().niceToHaveTerms.join(', ') || '—' }}</dd>
+        <dt>{{ t().job.workMode }}</dt>
+        <dd>{{ t().workModes[job().workMode] }}</dd>
+        @if (job().level) {
+          <dt>{{ t().job.level }}</dt>
+          <dd>{{ job().level }}</dd>
+        }
+        @if (job().international) {
+          <dt>{{ t().job.international }}</dt>
+          <dd>{{ t().job.yes }}</dd>
+        }
+        @if (job().salaryText) {
+          <dt>{{ t().job.salary }}</dt>
+          <dd>{{ job().salaryText }}</dd>
+        }
+        @if (job().publishedAt; as published) {
+          <dt>{{ t().job.publishedAt }}</dt>
+          <dd>{{ formatDay(published) }}</dd>
+        }
+        @if (job().appliedAt; as applied) {
+          <dt>{{ t().job.appliedAt }}</dt>
+          <dd>{{ formatDay(applied) }}</dd>
+        }
+        <dt>{{ t().job.terms }}</dt>
+        <dd>{{ job().terms.join(', ') || '—' }}</dd>
       </dl>
 
       <div>
@@ -213,6 +239,11 @@ import { HistoryState, NotesState } from '../data/funnel-store';
       font-size: 13px;
       font-weight: 700;
     }
+    .none {
+      color: var(--text-faint);
+      border: 1px dashed var(--border);
+      font-weight: 500;
+    }
     .high {
       color: var(--green);
       background: color-mix(in srgb, var(--green) 12%, transparent);
@@ -336,7 +367,7 @@ export class JobDrawer {
     const notes = this.notes();
     return notes.status === 'loaded' && notes.unsaved === true;
   });
-  protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit));
+  protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit ?? 0));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   /** Uma vaga adicionada à mão entra em To apply; as demais, em New. */
@@ -356,6 +387,12 @@ export class JobDrawer {
 
   protected format(iso: string): string {
     return this.dateFormat().format(new Date(iso));
+  }
+
+  /** Um dia (AAAA-MM-DD ou data e hora), sem hora e sem trocar de dia pelo fuso. */
+  protected formatDay(value: string): string {
+    const day = value.length === 10 ? new Date(`${value}T12:00:00`) : new Date(value);
+    return new Intl.DateTimeFormat(this.t().locale, { dateStyle: 'medium' }).format(day);
   }
 
   constructor() {

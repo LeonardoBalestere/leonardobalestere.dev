@@ -97,6 +97,12 @@ const WORK_MODE_TO_API: Record<WorkMode, Schemas['WorkMode']> = {
   onSite: 'OnSite',
 };
 
+const WORK_MODE_FROM_API: Record<Schemas['WorkMode'], WorkMode> = {
+  Remote: 'remote',
+  Hybrid: 'hybrid',
+  OnSite: 'onSite',
+};
+
 const ORIGIN_FROM_API: Record<Schemas['Origin'], Origin> = {
   AutomatedSearch: 'automatedSearch',
   EmailAlert: 'emailAlert',
@@ -273,12 +279,16 @@ function toJob(item: ApiOpportunity): Job {
     company: item.company,
     location: item.location,
     url: item.url,
-    fit: item.fitScore ?? 0,
+    fit: item.fitScore ?? null,
     fitReason: item.fitReason ?? '',
     channel: item.channel,
     origin: ORIGIN_FROM_API[item.origin],
-    requiredTerms: item.terms,
-    niceToHaveTerms: [],
+    terms: item.terms,
+    workMode: WORK_MODE_FROM_API[item.workMode],
+    level: item.level,
+    international: item.international,
+    salaryText: item.salaryText,
+    publishedAt: item.publishedAt ?? undefined,
     stage,
     createdAt: item.createdAt,
     history,

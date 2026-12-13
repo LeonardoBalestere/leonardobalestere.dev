@@ -37,4 +37,34 @@ describe('Kanban', () => {
     expect(root.querySelector('[role=note]')).toBeNull();
     expect(root.querySelector('app-job-card')!.getAttribute('draggable')).toBe('true');
   });
+
+  it('shows "no fit assessment" on a card without a fit score and keeps it under the fit filter', async () => {
+    TestBed.configureTestingModule({
+      imports: [Kanban],
+      providers: [
+        provideRouter([]),
+        {
+          provide: FUNNEL_API,
+          useValue: fakeFunnelApi([
+            aJob({ id: 'none', fit: null, title: 'Sem fit' }),
+            aJob({ id: 'low', fit: 50, title: 'Fit baixo' }),
+          ]),
+        },
+      ],
+    });
+    await TestBed.inject(FunnelStore).load();
+    const fixture = TestBed.createComponent(Kanban);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const select = root.querySelector('select[aria-label=Fit]') as HTMLSelectElement;
+
+    select.value = '80';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const cards = [...root.querySelectorAll('app-job-card')].map((c) => c.textContent!);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toContain('Sem fit');
+    expect(cards[0]).toContain('sem avaliação de fit');
+  });
 });
