@@ -117,6 +117,9 @@ const pt = {
     notesLoading: 'Carregando as notas…',
     notesFailed: 'Não foi possível ler as notas.',
     notesRetry: 'Tentar de novo',
+    reopen: (stage: string) => `Reabrir em ${stage}`,
+    reopenLoading: 'Reabrir',
+    discardedHint: 'Uma vaga descartada só volta ao status de antes do descarte.',
     entered: (stage: string) => `Entrou no funil em ${stage}`,
     actors: { owner: 'você', system: 'sistema' },
     voided: 'anulada por correção',
@@ -129,6 +132,13 @@ const pt = {
     title: 'Por que descartar?',
     cancel: 'Cancelar',
     confirm: 'Descartar',
+  },
+  correction: {
+    title: 'Corrigir o status?',
+    text: (from: string, to: string) =>
+      `Voltar de ${from} para ${to} é uma correção: as transições que ela desfaz ficam anuladas no histórico.`,
+    cancel: 'Cancelar',
+    confirm: 'Corrigir',
   },
   login: {
     kicker: '// área do dono',
@@ -329,6 +339,9 @@ const en: FunnelText = {
     notesLoading: 'Loading notes…',
     notesFailed: "Couldn't read the notes.",
     notesRetry: 'Try again',
+    reopen: (stage) => `Reopen in ${stage}`,
+    reopenLoading: 'Reopen',
+    discardedHint: 'A discarded job only goes back to the status it had before the discard.',
     entered: (stage) => `Entered the funnel in ${stage}`,
     actors: { owner: 'you', system: 'system' },
     voided: 'voided by a correction',
@@ -341,6 +354,13 @@ const en: FunnelText = {
     title: 'Why discard it?',
     cancel: 'Cancel',
     confirm: 'Discard',
+  },
+  correction: {
+    title: 'Correct the status?',
+    text: (from, to) =>
+      `Going back from ${from} to ${to} is a correction: the transitions it undoes are voided in the history.`,
+    cancel: 'Cancel',
+    confirm: 'Correct',
   },
   login: {
     kicker: '// owner area',

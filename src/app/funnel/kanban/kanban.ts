@@ -9,11 +9,13 @@ import {
   Stage,
   WORK_MODES,
   WorkMode,
+  isCorrection,
 } from '../funnel.models';
 import { injectFunnelText } from '../funnel.i18n';
 import { JobCard } from './job-card';
 import { JobDrawer } from './job-drawer';
 import { DiscardDialog } from './discard-dialog';
+import { CorrectionDialog } from './correction-dialog';
 
 const STAGE_COLORS: Record<Stage, string> = {
   new: 'var(--text-faint)',
@@ -27,7 +29,7 @@ const STAGE_COLORS: Record<Stage, string> = {
 
 @Component({
   selector: 'app-kanban',
-  imports: [JobCard, JobDrawer, DiscardDialog],
+  imports: [JobCard, JobDrawer, DiscardDialog, CorrectionDialog],
   templateUrl: './kanban.html',
   styleUrl: './kanban.scss',
 })
@@ -46,6 +48,7 @@ export class Kanban implements OnDestroy {
   protected readonly overStage = signal<Stage | null>(null);
   protected readonly selectedId = signal<string | null>(null);
   protected readonly pendingDiscard = signal<Job | null>(null);
+  protected readonly pendingCorrection = signal<{ job: Job; stage: Stage } | null>(null);
   protected readonly toast = signal('');
   private draggedId: string | null = null;
   private toastTimer?: ReturnType<typeof setTimeout>;
@@ -139,7 +142,7 @@ export class Kanban implements OnDestroy {
   }
 
   protected onDragStart(event: DragEvent, job: Job): void {
-    if (this.store.readOnly()) return;
+    if (this.store.readOnly() || job.stage === 'discarded') return;
     this.draggedId = job.id;
     event.dataTransfer?.setData('text/plain', String(job.id));
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
@@ -164,13 +167,32 @@ export class Kanban implements OnDestroy {
     if (job) this.requestMove(job, stage);
   }
 
-  /** Descartar abre o diálogo de motivo; as demais etapas mudam direto. */
+  /**
+   * Descartar abre o diálogo de motivo; voltar a um Status anterior pede confirmação (Correction);
+   * as demais etapas mudam direto. Uma vaga descartada só sai pelo "Reabrir" do painel.
+   */
   protected requestMove(job: Job, stage: Stage): void {
-    if (this.store.readOnly() || job.stage === stage) return;
+    if (this.store.readOnly() || job.stage === stage || job.stage === 'discarded') return;
     if (stage === 'discarded') {
       this.pendingDiscard.set(job);
       return;
     }
+    if (isCorrection(job.stage, stage)) {
+      this.pendingCorrection.set({ job, stage });
+      return;
+    }
+    void this.move(job, stage);
+  }
+
+  protected confirmCorrection(): void {
+    const pending = this.pendingCorrection();
+    this.pendingCorrection.set(null);
+    if (pending) void this.move(pending.job, pending.stage);
+  }
+
+  /** Reabre no Status de antes do descarte, que o painel leu do histórico. */
+  protected reopen(job: Job, stage: Stage): void {
+    if (this.store.readOnly() || job.stage !== 'discarded') return;
     void this.move(job, stage);
   }
 

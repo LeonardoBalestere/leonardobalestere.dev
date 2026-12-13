@@ -70,7 +70,7 @@
       <div class="cards">
         @for (job of column.jobs; track job.id) {
           <app-job-card
-            [attr.draggable]="!store.readOnly()"
+            [attr.draggable]="!store.readOnly() && job.stage !== 'discarded'"
             [job]="job"
             [late]="store.isLate(job)"
             [highlight]="store.highlightLate()"
@@ -96,6 +96,7 @@
     (retryNotes)="store.openNotes(job.id)"
     (closed)="selectedId.set(null)"
     (stageChange)="requestMove(job, $event)"
+    (reopen)="reopen(job, $event)"
     (notesChange)="saveNotes(job, $event)"
   />
 }
@@ -109,3 +110,12 @@
 }
 
 <div class="toast" [class.show]="toast()" role="status" aria-live="polite">{{ toast() }}</div>
+
+@if (pendingCorrection(); as pending) {
+  <app-correction-dialog
+    [job]="pending.job"
+    [stage]="pending.stage"
+    (confirmed)="confirmCorrection()"
+    (cancelled)="pendingCorrection.set(null)"
+  />
+}

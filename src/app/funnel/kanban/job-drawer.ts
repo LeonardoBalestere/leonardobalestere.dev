@@ -7,7 +7,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { Job, STAGES, Stage } from '../funnel.models';
+import { Job, STAGES, Stage, reopenTarget } from '../funnel.models';
 import { injectFunnelText } from '../funnel.i18n';
 import { fitLevel } from './job-card';
 import { HistoryState, NotesState } from '../data/funnel-store';
@@ -44,7 +44,7 @@ import { HistoryState, NotesState } from '../data/funnel-store';
           class="field"
           [attr.aria-label]="t().job.status"
           [value]="job().stage"
-          [disabled]="readOnly()"
+          [disabled]="readOnly() || job().stage === 'discarded'"
           (change)="onStageChange($event)"
         >
           @for (stage of stages; track stage) {
@@ -53,6 +53,21 @@ import { HistoryState, NotesState } from '../data/funnel-store';
             </option>
           }
         </select>
+        @if (job().stage === 'discarded' && !readOnly()) {
+          <button
+            type="button"
+            class="btn btn-primary btn-sm reopen"
+            [disabled]="!reopenStage()"
+            [title]="t().job.discardedHint"
+            (click)="reopen.emit(reopenStage()!)"
+          >
+            @if (reopenStage(); as stage) {
+              {{ t().job.reopen(t().stages[stage]) }}
+            } @else {
+              {{ t().job.reopenLoading }}
+            }
+          </button>
+        }
         <a class="btn btn-ghost btn-sm" [href]="job().url" target="_blank" rel="noopener">
           {{ t().job.openPosting }}
         </a>
@@ -350,6 +365,8 @@ export class JobDrawer {
   readonly notes = input.required<NotesState>();
   readonly history = input.required<HistoryState>();
   readonly retryHistory = output<void>();
+  /** Reabrir a Opportunity descartada no Status de antes do descarte. */
+  readonly reopen = output<Stage>();
   /** Demonstração: sem mudar o status nem editar as notas. */
   readonly readOnly = input(false);
   readonly closed = output<void>();
@@ -369,6 +386,11 @@ export class JobDrawer {
   });
   protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit ?? 0));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  protected readonly reopenStage = computed(() => {
+    const history = this.history();
+    return history.status === 'loaded' ? reopenTarget(history.transitions) : null;
+  });
 
   /** Uma vaga adicionada à mão entra em To apply; as demais, em New. */
   protected readonly entryStage = computed<Stage>(() =>

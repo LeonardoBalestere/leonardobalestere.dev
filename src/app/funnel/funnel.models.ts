@@ -9,6 +9,21 @@ export const STAGES = [
 ] as const;
 export type Stage = (typeof STAGES)[number];
 
+/**
+ * Voltar a um Status anterior do funil é uma Correction, que anula as Transitions que desfaz.
+ * Discarded fica fora da ordem do funil.
+ */
+export function isCorrection(from: Stage, to: Stage): boolean {
+  if (from === 'discarded' || to === 'discarded') return false;
+  return STAGES.indexOf(to) < STAGES.indexOf(from);
+}
+
+/** O Status de antes do descarte, lido do histórico: o único para onde a Opportunity reabre. */
+export function reopenTarget(transitions: readonly Transition[]): Stage | null {
+  const discards = transitions.filter((step) => step.to === 'discarded' && !step.voided);
+  return discards.at(-1)?.from ?? null;
+}
+
 export const DISCARD_REASONS = [
   'notInterested',
   'companyRejected',
