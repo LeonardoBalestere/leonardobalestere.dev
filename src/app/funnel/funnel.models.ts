@@ -52,7 +52,6 @@ export interface Job {
   history: StageTransition[];
   discardReason?: DiscardReason;
   nextInterview?: { kind: InterviewKind; at: string };
-  notes: string;
 }
 
 export interface StageConversion {

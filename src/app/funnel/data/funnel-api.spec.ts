@@ -42,9 +42,25 @@ describe('HttpFunnelApi', () => {
     expect(job.id).toBe(opportunity.id);
     expect(job.stage).toBe('toApply');
     expect(job.origin).toBe('manual');
-    expect(job.notes).toBe('oi');
     expect(job.history.at(-1)).toEqual({ stage: 'toApply', at: opportunity.updatedAt });
     expect((calls[0].init?.headers as Record<string, string>)['Authorization']).toBe('Bearer tok');
+  });
+
+  it('loads the board with one request, the list, and reads notes on demand', async () => {
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    await api.getJobs();
+    expect(calls.map((call) => call.url)).toEqual(['http://api/v1/opportunities']);
+
+    expect(await api.getNotes(opportunity.id)).toBe('oi');
+    expect(calls[1].url).toBe(`http://api/v1/opportunities/${opportunity.id}/notes`);
+  });
+
+  it('fails the notes read instead of answering empty notes', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    await expect(api.getNotes(opportunity.id)).rejects.toThrow();
   });
 
   it('moves with the API enum names and the version the list showed', async () => {

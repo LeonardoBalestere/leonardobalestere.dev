@@ -84,6 +84,9 @@ const pt = {
     notes: '// notas',
     notesPlaceholder: 'Contato, salário, impressões da entrevista…',
     notesSaved: 'Notas salvas',
+    notesLoading: 'Carregando as notas…',
+    notesFailed: 'Não foi possível ler as notas.',
+    notesRetry: 'Tentar de novo',
   },
   discard: {
     title: 'Por que descartar?',
@@ -235,6 +238,9 @@ const en: FunnelText = {
     notes: '// notes',
     notesPlaceholder: 'Contact, salary, interview impressions…',
     notesSaved: 'Notes saved',
+    notesLoading: 'Loading notes…',
+    notesFailed: "Couldn't read the notes.",
+    notesRetry: 'Try again',
   },
   discard: {
     title: 'Why discard it?',
