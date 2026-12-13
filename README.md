@@ -67,6 +67,17 @@ npx ng serve -c localstack
 
 **Entrar** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with your `OWNER_PASSWORD`, and `/funnel/signed-in` exchanges the code for the token.
 
+### Funnel API contract
+The funnel's request and response types come from the Funnel API's OpenAPI contract, as job-funnel's ADR 0011 asks. `contracts/funnel-v1.json` is a committed copy of the API's `/openapi/v1.json` (the same document job-funnel's CI publishes as the `openapi-funnel-v1` artifact), and `src/app/funnel/data/funnel-api.contract.ts` is generated from it with `openapi-typescript`. A change that breaks a field the board reads fails `npm run build`.
+
+```bash
+npm run funnel:contract                   # copy /openapi/v1.json from the API on http://localhost:5024 and regenerate the types
+FUNNEL_API_URL=https://... npm run funnel:contract   # from another API
+npm run funnel:contract -- --types-only   # regenerate the types from the committed copy
+```
+
+`package.json` overrides `openapi-typescript`'s TypeScript peer range (`^5`) with this project's TypeScript 6; it only uses TypeScript to print the generated file.
+
 ### Production
 `environment.ts` keeps `apiUrl: null`, so the deployed site shows only the demo. To turn on the owner's sign-in there, set `apiUrl` to the API's public URL and `auth` to `{ kind: 'cognito', hostedUi, clientId, redirectUri }` with the values of `terraform output sign_in` in job-funnel's `infra/base`. The API must allow this site's origin (`Cors__AllowedOrigin`) and the pool must list the callback.
 
