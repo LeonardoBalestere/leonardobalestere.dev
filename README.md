@@ -45,7 +45,7 @@ The funnel (`/funnel`) reads its settings from `src/environments/`, swapped by t
 | `development` (`npm start`) | `environment.development.ts` | `http://localhost:5024` | the API's `POST /dev/token` |
 | `localstack` (`npx ng serve -c localstack`) | `environment.localstack.ts` | `http://localhost:5024` | Cognito emulated in LocalStack, code flow with PKCE |
 
-Without a signed-in owner, the funnel always shows the demo with sample data, in every configuration. Tokens are kept in `sessionStorage`, so they are per tab and end with it.
+Without a signed-in owner, the funnel reads the API anonymously, and the API answers with its demonstration Tenant (16 fictitious Opportunities, job-funnel's ADR 0008). The demonstration is read-only (the API refuses anonymous writes with 403) and limited to 60 requests a minute per address (429 beyond, and the board asks the visitor to wait a minute). Tokens are kept in `sessionStorage`, so they are per tab and end with it.
 
 ### Funnel against the local API
 The backend is [job-funnel](https://github.com/LeonardoBalestere/job-funnel). In its root, put a SQL Server password in `.env` (`MSSQL_SA_PASSWORD=...`, git-ignored), then:
@@ -82,7 +82,7 @@ npm run funnel:contract -- --types-only   # regenerate the types from the commit
 `environment.ts` keeps `apiUrl: null`, so the deployed site shows only the demo. To turn on the owner's sign-in there, set `apiUrl` to the API's public URL and `auth` to `{ kind: 'cognito', hostedUi, clientId, redirectUri }` with the values of `terraform output sign_in` in job-funnel's `infra/base`. The API must allow this site's origin (`Cors__AllowedOrigin`) and the pool must list the callback.
 
 ### Known gaps
-* The dashboard shows sample numbers: the Dashboard service that will serve them does not exist yet.
+* The dashboard and the workspace header show sample numbers, labeled as such: the Dashboard service that will serve them does not exist yet. Job counts on the dashboard come from the API.
 * The API's list carries no transition history, so each card's history is rebuilt from its creation, application and last update dates.
 
 ## 🏗️ Architecture & Project Structure
@@ -91,7 +91,7 @@ The application follows a modular, component-per-section architecture with all c
 ```text
 src/
  ├── app/
- │    ├── funnel/        # Job funnel: login, kanban, dashboard; data/ talks to the API or the demo
+ │    ├── funnel/        # Job funnel: login, kanban, dashboard; data/ talks to the API
  │    ├── components/    # One standalone component per section
  │    │    ├── header/   # Sticky nav, mobile menu, PT/EN & theme toggles
  │    │    ├── hero/     # Bento hero (intro, availability, education)

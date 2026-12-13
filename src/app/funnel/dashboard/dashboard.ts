@@ -52,14 +52,4 @@ export class Dashboard {
       month: '2-digit',
     }).format(new Date(dates[0]));
   });
-
-  protected readonly updatedAgo = computed(() => {
-    const summary = this.store.summary();
-    if (!summary) return '';
-    const minutes = Math.max(0, Math.round((Date.now() - Date.parse(summary.updatedAt)) / 60000));
-    return new Intl.RelativeTimeFormat(this.t().locale, { numeric: 'auto' }).format(
-      -minutes,
-      'minute',
-    );
-  });
 }

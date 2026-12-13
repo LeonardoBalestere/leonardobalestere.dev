@@ -132,3 +132,12 @@
     transform: translate(-50%, 0);
   }
 }
+
+.read-only {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}

@@ -8,6 +8,7 @@ import {
   Stage,
 } from '../funnel.models';
 import { FUNNEL_API, FunnelApiError, MovedJob } from './funnel-api';
+import { FunnelSession } from './funnel-session';
 
 /** As notas de uma Opportunity, lidas quando ela é aberta. */
 export type NotesState =
@@ -27,6 +28,9 @@ export type MoveOutcome =
   /** Outra recusa ou falha de rede; o card voltou. */
   | { kind: 'failed' };
 
+/** Por que o quadro não carregou: 429 (limite da demonstração) ou a API não respondeu. */
+export type LoadError = 'rateLimited' | 'unavailable';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Dias de calendário desde a última mudança de status (ontem = 1). */
@@ -42,7 +46,10 @@ export class FunnelStore {
   private readonly api = inject(FUNNEL_API);
   private loading?: Promise<void>;
 
+  /** Sem login, o quadro é a demonstração: a API recusa escritas anônimas. */
+  readonly readOnly = !inject(FunnelSession).signedIn;
   readonly jobs = signal<Job[]>([]);
+  readonly loadError = signal<LoadError | null>(null);
   readonly summary = signal<DashboardSummary | null>(null);
   /** Notas por Opportunity; ausente enquanto ninguém a abriu. */
   readonly notes = signal<Readonly<Record<string, NotesState>>>({});
@@ -57,11 +64,18 @@ export class FunnelStore {
 
   readonly newJobsCount = computed(() => this.jobs().filter((job) => job.stage === 'new').length);
 
+  /** Carrega uma vez; se falhar, diz por quê e deixa tentar de novo. */
   load(): Promise<void> {
     this.loading ??= Promise.all([this.api.getJobs(), this.api.getSummary()]).then(
       ([jobs, summary]) => {
         this.jobs.set(jobs);
         this.summary.set(summary);
+        this.loadError.set(null);
+      },
+      (error: unknown) => {
+        this.loading = undefined;
+        const status = error instanceof FunnelApiError ? error.status : 0;
+        this.loadError.set(status === 429 ? 'rateLimited' : 'unavailable');
       },
     );
     return this.loading;

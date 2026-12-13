@@ -112,3 +112,17 @@
   border-radius: 99px;
   padding: 1px 6px;
 }
+
+.alert.error {
+  border-color: color-mix(in srgb, var(--red) 45%, transparent);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+}
+
+.sample {
+  padding: 1px 7px;
+  border: 1px dashed var(--border);
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+}

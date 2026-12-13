@@ -9,6 +9,7 @@
           {{ t().workspace.lastRun(lastRunTime()) }} ·
           <b>{{ t().workspace.newJobs(summary.lastRun.newJobs) }}</b> ·
           {{ t().workspace.pendingTerms(summary.lastRun.pendingTerms) }}
+          <span class="sample" [title]="t().workspace.sampleHint">{{ t().workspace.sample }}</span>
         </p>
       }
     </div>
@@ -29,6 +30,15 @@
       }
     </div>
   </div>
+
+  @if (store.loadError(); as error) {
+    <div class="alert error" role="alert">
+      <p>{{ error === 'rateLimited' ? t().workspace.rateLimited : t().workspace.unavailable }}</p>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="store.load()">
+        {{ t().workspace.retry }}
+      </button>
+    </div>
+  }
 
   @if (store.lateJobs().length) {
     <div class="alert" role="status">
@@ -55,7 +65,9 @@
     </a>
   </nav>
 
-  <router-outlet />
+  @if (!store.loadError()) {
+    <router-outlet />
+  }
 </main>
 
 @if (adding()) {
