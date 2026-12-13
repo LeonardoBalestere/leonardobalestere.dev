@@ -31,12 +31,19 @@
     </div>
   </div>
 
-  @if (store.loadError(); as error) {
+  @if (store.loadError() === 'sessionEnded' || store.sessionEnded()) {
     <div class="alert error" role="alert">
-      <p>{{ error === 'rateLimited' ? t().workspace.rateLimited : t().workspace.unavailable }}</p>
-      <button type="button" class="btn btn-ghost btn-sm" (click)="store.load()">
-        {{ t().workspace.retry }}
-      </button>
+      <p>{{ t().workspace.sessionEnded }}</p>
+      <a class="btn btn-ghost btn-sm" routerLink="/funnel/login">{{ t().workspace.signInAgain }}</a>
+    </div>
+  } @else if (store.loadError(); as error) {
+    <div class="alert error" role="alert">
+      <p>{{ t().workspace[error] }}</p>
+      @if (error !== 'noFunnel') {
+        <button type="button" class="btn btn-ghost btn-sm" (click)="store.load()">
+          {{ t().workspace.retry }}
+        </button>
+      }
     </div>
   }
 

@@ -52,4 +52,22 @@ describe('Workspace', () => {
     expect(root.querySelector('[role=alert]')!.textContent).toContain('Espere um minuto');
     expect(root.querySelector('router-outlet')).toBeNull();
   });
+
+  it('tells the owner the session ended and offers to sign in again', async () => {
+    sessionStorage.setItem(
+      'funnel.accessToken',
+      JSON.stringify({ token: 'tok', expiresAt: Date.now() - 1000 }),
+    );
+    TestBed.configureTestingModule({
+      imports: [Workspace],
+      providers: [provideRouter([]), { provide: FUNNEL_API, useValue: fakeFunnelApi() }],
+    });
+    const fixture = TestBed.createComponent(Workspace);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role=alert]')!;
+
+    expect(alert.textContent).toContain('Sua sessão terminou');
+    expect(alert.querySelector('a')!.getAttribute('href')).toBe('/funnel/login');
+  });
 });

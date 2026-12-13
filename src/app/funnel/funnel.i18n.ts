@@ -40,6 +40,9 @@ const pt = {
     rateLimited: 'Muitas requisições à demonstração. Espere um minuto e tente de novo.',
     unavailable: 'Não foi possível falar com a API do funil.',
     retry: 'Tentar de novo',
+    sessionEnded: 'Sua sessão terminou. Entre de novo para continuar editando.',
+    noFunnel: 'Esta conta não tem um funil.',
+    signInAgain: 'Entrar de novo',
   },
   dashboard: {
     title: 'Visão geral',
@@ -249,6 +252,9 @@ const en: FunnelText = {
     rateLimited: 'Too many requests to the demonstration. Wait a minute and try again.',
     unavailable: "Couldn't reach the funnel API.",
     retry: 'Try again',
+    sessionEnded: 'Your session ended. Sign in again to keep editing.',
+    noFunnel: 'This account has no funnel.',
+    signInAgain: 'Sign in again',
   },
   dashboard: {
     title: 'Overview',
