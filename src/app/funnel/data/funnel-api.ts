@@ -6,6 +6,7 @@ import { FunnelSession } from './funnel-session';
 /** Contrato com o backend do funil. A tela é a mesma para o dono e para a demonstração. */
 export interface FunnelApi {
   getJobs(): Promise<Job[]>;
+  getNotes(id: string): Promise<string>;
   getSummary(): Promise<DashboardSummary>;
   moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<void>;
   saveNotes(id: string, notes: string): Promise<void>;
@@ -16,8 +17,14 @@ export interface FunnelApi {
  * memória da página. Recarregar volta ao estado inicial.
  */
 export class DemoFunnelApi implements FunnelApi {
+  private readonly jobs = createSampleJobs();
+
   getJobs(): Promise<Job[]> {
-    return Promise.resolve(createSampleJobs());
+    return Promise.resolve(this.jobs.map(({ notes, ...job }) => job));
+  }
+
+  getNotes(id: string): Promise<string> {
+    return Promise.resolve(this.jobs.find((job) => job.id === id)?.notes ?? '');
   }
 
   getSummary(): Promise<DashboardSummary> {
@@ -116,20 +123,18 @@ export class HttpFunnelApi implements FunnelApi {
     private readonly token: () => string | null,
   ) {}
 
+  /** Só a lista: as notas de cada Opportunity são lidas quando o dono a abre. */
   async getJobs(): Promise<Job[]> {
     const list = await this.request<{ items: ApiOpportunity[] }>('GET', '/v1/opportunities');
-    const notes = await Promise.all(
-      list.items.map((item) =>
-        this.request<{ notes: string }>('GET', `/v1/opportunities/${item.id}/notes`).then(
-          (body) => body.notes,
-          () => '',
-        ),
-      ),
-    );
-    return list.items.map((item, index) => {
+    return list.items.map((item) => {
       this.versions.set(item.id, item.version);
-      return toJob(item, notes[index]);
+      return toJob(item);
     });
+  }
+
+  async getNotes(id: string): Promise<string> {
+    const body = await this.request<{ notes: string }>('GET', `/v1/opportunities/${id}/notes`);
+    return body.notes;
   }
 
   /** O serviço Painel ainda não existe; até lá o painel mostra os números de exemplo. */
@@ -169,7 +174,7 @@ export class HttpFunnelApi implements FunnelApi {
   }
 }
 
-function toJob(item: ApiOpportunity, notes: string): Job {
+function toJob(item: ApiOpportunity): Job {
   const stage = STATUS_TO_STAGE[item.status];
   // A lista não traz o histórico; basta a última mudança para os dias na etapa.
   const history = [{ stage: 'new' as Stage, at: item.createdAt }];
@@ -190,7 +195,6 @@ function toJob(item: ApiOpportunity, notes: string): Job {
     stage,
     history,
     discardReason: item.discardReason ? REASON_FROM_API[item.discardReason] : undefined,
-    notes,
   };
 }
 

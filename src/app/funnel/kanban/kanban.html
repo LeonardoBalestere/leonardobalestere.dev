@@ -54,7 +54,7 @@
             [highlight]="store.highlightLate()"
             (dragstart)="onDragStart($event, job)"
             (dragend)="onDragEnd()"
-            (open)="selectedId.set(job.id)"
+            (open)="open(job)"
           />
         } @empty {
           <p class="empty">{{ t().kanban.emptyColumn }}</p>
@@ -67,6 +67,8 @@
 @if (selected(); as job) {
   <app-job-drawer
     [job]="job"
+    [notes]="store.notes()[job.id] ?? { status: 'loading' }"
+    (retryNotes)="store.openNotes(job.id)"
     (closed)="selectedId.set(null)"
     (stageChange)="requestMove(job, $event)"
     (notesChange)="saveNotes(job, $event)"

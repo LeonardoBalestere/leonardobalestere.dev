@@ -2,6 +2,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { DashboardSummary, DiscardReason, Job, Stage } from '../funnel.models';
 import { FUNNEL_API } from './funnel-api';
 
+/** As notas de uma Opportunity, lidas quando ela é aberta. */
+export type NotesState =
+  { status: 'loading' } | { status: 'loaded'; text: string } | { status: 'failed' };
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Dias de calendário desde a última mudança de status (ontem = 1). */
@@ -19,6 +23,8 @@ export class FunnelStore {
 
   readonly jobs = signal<Job[]>([]);
   readonly summary = signal<DashboardSummary | null>(null);
+  /** Notas por Opportunity; ausente enquanto ninguém a abriu. */
+  readonly notes = signal<Readonly<Record<string, NotesState>>>({});
   /** Destaca no kanban as vagas aplicadas sem retorno. */
   readonly highlightLate = signal(false);
 
@@ -66,8 +72,26 @@ export class FunnelStore {
     await this.api.moveJob(id, stage, reason);
   }
 
-  async saveNotes(id: string, notes: string): Promise<void> {
-    this.jobs.update((jobs) => jobs.map((job) => (job.id === id ? { ...job, notes } : job)));
-    await this.api.saveNotes(id, notes);
+  /** Lê as notas ao abrir a Opportunity; uma leitura que falhou pode ser tentada de novo. */
+  async openNotes(id: string): Promise<void> {
+    const current = this.notes()[id]?.status;
+    if (current === 'loading' || current === 'loaded') return;
+    this.setNotes(id, { status: 'loading' });
+    try {
+      this.setNotes(id, { status: 'loaded', text: await this.api.getNotes(id) });
+    } catch {
+      this.setNotes(id, { status: 'failed' });
+    }
+  }
+
+  /** Só depois de uma leitura bem-sucedida, para não apagar notas que a tela não viu. */
+  async saveNotes(id: string, text: string): Promise<void> {
+    if (this.notes()[id]?.status !== 'loaded') throw new Error('As notas ainda não foram lidas.');
+    this.setNotes(id, { status: 'loaded', text });
+    await this.api.saveNotes(id, text);
+  }
+
+  private setNotes(id: string, state: NotesState): void {
+    this.notes.update((notes) => ({ ...notes, [id]: state }));
   }
 }
