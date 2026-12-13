@@ -60,4 +60,35 @@ describe('HttpFunnelApi', () => {
       version: 3,
     });
   });
+
+  it('reads Accepted and Duplicate as their own Status and Discard Reason', async () => {
+    const accepted = { ...opportunity, id: 'a', status: 'Accepted' };
+    const duplicate = { ...opportunity, id: 'd', status: 'Discarded', discardReason: 'Duplicate' };
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.endsWith('/notes')
+        ? Response.json({ notes: '' })
+        : Response.json({ items: [accepted, duplicate] }),
+    );
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    const [a, d] = await api.getJobs();
+
+    expect(a.stage).toBe('accepted');
+    expect(d.stage).toBe('discarded');
+    expect(d.discardReason).toBe('duplicate');
+  });
+
+  it('sends Accepted and Duplicate to the API', async () => {
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+    await api.getJobs();
+
+    await api.moveJob(opportunity.id, 'accepted');
+    await api.moveJob(opportunity.id, 'discarded', 'duplicate');
+
+    const [accept, discard] = calls
+      .filter((call) => call.url.endsWith('/transitions'))
+      .map((call) => JSON.parse(call.init!.body as string));
+    expect(accept.status).toBe('Accepted');
+    expect(discard).toMatchObject({ status: 'Discarded', discardReason: 'Duplicate' });
+  });
 });

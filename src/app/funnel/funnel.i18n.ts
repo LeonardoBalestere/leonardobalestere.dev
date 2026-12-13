@@ -117,6 +117,7 @@ const pt = {
     applied: 'Aplicada',
     interview: 'Entrevista',
     offer: 'Oferta',
+    accepted: 'Aceita',
     discarded: 'Descartada',
   } satisfies Record<Stage, string>,
   reasons: {
@@ -125,6 +126,7 @@ const pt = {
     noResponse: 'Sem resposta',
     positionClosed: 'Vaga encerrada',
     declinedOffer: 'Recusei a oferta',
+    duplicate: 'Duplicada',
   } satisfies Record<DiscardReason, string>,
   origins: {
     automatedSearch: 'Busca automática',
@@ -266,6 +268,7 @@ const en: FunnelText = {
     applied: 'Applied',
     interview: 'Interview',
     offer: 'Offer',
+    accepted: 'Accepted',
     discarded: 'Discarded',
   },
   reasons: {
@@ -274,6 +277,7 @@ const en: FunnelText = {
     noResponse: 'No response',
     positionClosed: 'Position closed',
     declinedOffer: 'I declined the offer',
+    duplicate: 'Duplicate',
   },
   origins: {
     automatedSearch: 'Automated search',

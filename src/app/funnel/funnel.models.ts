@@ -1,4 +1,12 @@
-export const STAGES = ['new', 'toApply', 'applied', 'interview', 'offer', 'discarded'] as const;
+export const STAGES = [
+  'new',
+  'toApply',
+  'applied',
+  'interview',
+  'offer',
+  'accepted',
+  'discarded',
+] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const DISCARD_REASONS = [
@@ -7,6 +15,7 @@ export const DISCARD_REASONS = [
   'noResponse',
   'positionClosed',
   'declinedOffer',
+  'duplicate',
 ] as const;
 export type DiscardReason = (typeof DISCARD_REASONS)[number];
 

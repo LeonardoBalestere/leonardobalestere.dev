@@ -72,7 +72,6 @@ npx ng serve -c localstack
 
 ### Known gaps
 * The dashboard shows sample numbers: the Dashboard service that will serve them does not exist yet.
-* The board has no *Accepted* column (shown as *Offer*) and no *Duplicate* discard reason (shown as *not interested*).
 * The API's list carries no transition history, so each card's history is rebuilt from its creation, application and last update dates.
 
 ## 🏗️ Architecture & Project Structure
