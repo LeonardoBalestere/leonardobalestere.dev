@@ -3,6 +3,7 @@ import {
   DashboardSummary,
   DiscardReason,
   Job,
+  ListQuery,
   NewPosting,
   Origin,
   Registration,
@@ -12,7 +13,7 @@ import {
 } from '../funnel.models';
 import { createSampleSummary } from './sample-data';
 import { FunnelSession } from './funnel-session';
-import { components } from './funnel-api.contract';
+import { components, operations } from './funnel-api.contract';
 
 /** Onde uma Opportunity ficou depois de mudar de Status, como a API respondeu. */
 export interface MovedJob {
@@ -34,7 +35,8 @@ export class FunnelApiError extends Error {
 
 /** Contrato com o backend do funil. A tela é a mesma para o dono e para a demonstração. */
 export interface FunnelApi {
-  getJobs(): Promise<Job[]>;
+  /** A lista, filtrada, buscada e ordenada pela API. */
+  getJobs(query?: ListQuery): Promise<Job[]>;
   getNotes(id: string): Promise<string>;
   /** As Transitions da Opportunity, da mais antiga à mais nova. */
   getTransitions(id: string): Promise<Transition[]>;
@@ -124,8 +126,11 @@ export class HttpFunnelApi implements FunnelApi {
   ) {}
 
   /** Só a lista: as notas de cada Opportunity são lidas quando o dono a abre. */
-  async getJobs(): Promise<Job[]> {
-    const list = await this.request<Schemas['OpportunityListResponse']>('GET', '/v1/opportunities');
+  async getJobs(query?: ListQuery): Promise<Job[]> {
+    const list = await this.request<Schemas['OpportunityListResponse']>(
+      'GET',
+      '/v1/opportunities' + toSearchParams(query),
+    );
     return list.items.map((item) => {
       this.versions.set(item.id, item.version);
       return toJob(item);
@@ -265,6 +270,24 @@ export class HttpFunnelApi implements FunnelApi {
     onStatus?.(response.status);
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
+}
+
+type ListParameters = NonNullable<operations['ListOpportunities']['parameters']['query']>;
+
+/** Os modos se repetem na query (`workMode=Remote&workMode=Hybrid`), como a API os lê. */
+function toSearchParams(query?: ListQuery): string {
+  if (!query) return '';
+  const parameters: ListParameters = {
+    workMode: query.workModes.map((mode) => WORK_MODE_TO_API[mode]),
+    search: query.search.trim() || undefined,
+    sort: query.sort === 'fit' ? 'Fit' : 'Recent',
+  };
+  const params = new URLSearchParams();
+  for (const mode of parameters.workMode ?? []) params.append('workMode', mode);
+  if (parameters.search) params.set('search', parameters.search);
+  if (parameters.sort) params.set('sort', parameters.sort);
+  const text = params.toString();
+  return text ? `?${text}` : '';
 }
 
 function toJob(item: ApiOpportunity): Job {

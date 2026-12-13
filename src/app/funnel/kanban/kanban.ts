@@ -1,13 +1,19 @@
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FunnelStore } from '../data/funnel-store';
-import { DiscardReason, Job, STAGES, Stage } from '../funnel.models';
+import {
+  DiscardReason,
+  Job,
+  ListQuery,
+  STAGES,
+  Stage,
+  WORK_MODES,
+  WorkMode,
+} from '../funnel.models';
 import { injectFunnelText } from '../funnel.i18n';
 import { JobCard } from './job-card';
 import { JobDrawer } from './job-drawer';
 import { DiscardDialog } from './discard-dialog';
-
-type SortKey = 'fit' | 'date';
 
 const STAGE_COLORS: Record<Stage, string> = {
   new: 'var(--text-faint)',
@@ -31,10 +37,11 @@ export class Kanban implements OnDestroy {
   protected readonly colors = STAGE_COLORS;
   protected readonly fitOptions = [0, 70, 80];
 
-  protected readonly query = signal('');
+  /** Espera o dono parar de digitar antes de pedir a busca à API. */
+  static readonly SEARCH_DEBOUNCE_MS = 300;
+  protected readonly workModes = WORK_MODES;
   protected readonly channel = signal('');
   protected readonly minFit = signal(0);
-  protected readonly sort = signal<SortKey>('fit');
 
   protected readonly overStage = signal<Stage | null>(null);
   protected readonly selectedId = signal<string | null>(null);
@@ -42,38 +49,29 @@ export class Kanban implements OnDestroy {
   protected readonly toast = signal('');
   private draggedId: string | null = null;
   private toastTimer?: ReturnType<typeof setTimeout>;
+  private searchTimer?: ReturnType<typeof setTimeout>;
 
   protected readonly channels = computed(() =>
     [...new Set(this.store.jobs().map((job) => job.channel))].sort(),
   );
 
+  /** Canal e fit mínimo ficam no navegador: a API não filtra por eles. */
   protected readonly filtered = computed(() => {
-    const query = this.query().trim().toLowerCase();
     const channel = this.channel();
     const minFit = this.minFit();
     return this.store
       .jobs()
       .filter(
-        (job) =>
-          (job.fit === null || job.fit >= minFit) &&
-          (!channel || job.channel === channel) &&
-          (!query ||
-            [job.title, job.company, ...job.terms].some((text) =>
-              text.toLowerCase().includes(query),
-            )),
+        (job) => (job.fit === null || job.fit >= minFit) && (!channel || job.channel === channel),
       );
   });
 
+  /** A ordem é a da API (busca, modo e ordem são dela). */
   protected readonly columns = computed(() => {
     const jobs = this.filtered();
-    const byDate = (job: Job) => job.history[job.history.length - 1].at;
-    const compare =
-      this.sort() === 'fit'
-        ? (a: Job, b: Job) => (b.fit ?? -1) - (a.fit ?? -1)
-        : (a: Job, b: Job) => byDate(b).localeCompare(byDate(a));
     return STAGES.map((stage) => ({
       stage,
-      jobs: jobs.filter((job) => job.stage === stage).sort(compare),
+      jobs: jobs.filter((job) => job.stage === stage),
     }));
   });
 
@@ -103,10 +101,24 @@ export class Kanban implements OnDestroy {
   ngOnDestroy(): void {
     this.store.highlightLate.set(false);
     clearTimeout(this.toastTimer);
+    clearTimeout(this.searchTimer);
   }
 
   protected onSearch(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
+    const search = (event.target as HTMLInputElement).value;
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(
+      () => void this.updateList({ search }),
+      Kanban.SEARCH_DEBOUNCE_MS,
+    );
+  }
+
+  protected toggleWorkMode(mode: WorkMode): void {
+    const current = this.store.query().workModes;
+    const workModes = current.includes(mode)
+      ? current.filter((m) => m !== mode)
+      : WORK_MODES.filter((m) => m === mode || current.includes(m));
+    void this.updateList({ workModes });
   }
 
   protected onChannel(event: Event): void {
@@ -118,7 +130,12 @@ export class Kanban implements OnDestroy {
   }
 
   protected onSort(event: Event): void {
-    this.sort.set((event.target as HTMLSelectElement).value as SortKey);
+    void this.updateList({ sort: (event.target as HTMLSelectElement).value as ListQuery['sort'] });
+  }
+
+  private async updateList(change: Partial<ListQuery>): Promise<void> {
+    const error = await this.store.setQuery(change);
+    if (error) this.showToast(this.t().workspace[error]);
   }
 
   protected onDragStart(event: DragEvent, job: Job): void {

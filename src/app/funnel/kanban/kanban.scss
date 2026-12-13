@@ -141,3 +141,26 @@
   font-size: 13px;
   color: var(--text-muted);
 }
+
+.modes {
+  display: flex;
+  gap: 4px;
+}
+
+.mode {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--purple);
+    color: var(--text);
+    background: color-mix(in srgb, var(--purple) 12%, var(--surface));
+  }
+}

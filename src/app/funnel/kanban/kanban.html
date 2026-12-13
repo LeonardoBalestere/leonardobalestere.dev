@@ -13,9 +13,23 @@
     type="search"
     [placeholder]="t().kanban.search"
     [attr.aria-label]="t().kanban.searchLabel"
-    [value]="query()"
+    maxlength="200"
+    [value]="store.query().search"
     (input)="onSearch($event)"
   />
+  <div class="modes" role="group" [attr.aria-label]="t().job.workMode">
+    @for (mode of workModes; track mode) {
+      <button
+        type="button"
+        class="mode"
+        [class.active]="store.query().workModes.includes(mode)"
+        [attr.aria-pressed]="store.query().workModes.includes(mode)"
+        (click)="toggleWorkMode(mode)"
+      >
+        {{ t().workModes[mode] }}
+      </button>
+    }
+  </div>
   <select class="field" [attr.aria-label]="t().job.channel" (change)="onChannel($event)">
     <option value="">{{ t().kanban.allChannels }}</option>
     @for (channel of channels(); track channel) {
@@ -28,8 +42,12 @@
     }
   </select>
   <select class="field" [attr.aria-label]="t().kanban.sortByFit" (change)="onSort($event)">
-    <option value="fit" [selected]="sort() === 'fit'">{{ t().kanban.sortByFit }}</option>
-    <option value="date" [selected]="sort() === 'date'">{{ t().kanban.sortByDate }}</option>
+    <option value="recent" [selected]="store.query().sort === 'recent'">
+      {{ t().kanban.sortByRecent }}
+    </option>
+    <option value="fit" [selected]="store.query().sort === 'fit'">
+      {{ t().kanban.sortByFit }}
+    </option>
   </select>
   <span class="count">{{ t().kanban.count(filtered().length) }}</span>
 </div>

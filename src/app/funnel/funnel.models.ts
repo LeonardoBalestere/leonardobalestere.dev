@@ -25,6 +25,14 @@ export type Origin = 'automatedSearch' | 'emailAlert' | 'manual';
 export const WORK_MODES = ['remote', 'hybrid', 'onSite'] as const;
 export type WorkMode = (typeof WORK_MODES)[number];
 
+/** O que a lista pede à API: modos de trabalho (vazio = todos), busca e ordem. */
+export interface ListQuery {
+  workModes: WorkMode[];
+  search: string;
+  /** `recent`: entrada no funil, mais nova primeiro; `fit`: maior fit primeiro, sem fit por último. */
+  sort: 'recent' | 'fit';
+}
+
 /** Uma vaga adicionada à mão; só título, empresa, link e modo de trabalho são obrigatórios. */
 export interface NewPosting {
   title: string;
