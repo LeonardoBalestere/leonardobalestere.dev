@@ -1,6 +1,14 @@
 import { computed, inject } from '@angular/core';
 import { Language, LanguageService } from '../language';
-import { CoverageLevel, DiscardReason, InterviewKind, Origin, Stage } from './funnel.models';
+import {
+  CoverageLevel,
+  DiscardReason,
+  InterviewKind,
+  NewPosting,
+  Origin,
+  Stage,
+  WorkMode,
+} from './funnel.models';
 
 const pt = {
   locale: 'pt-BR',
@@ -138,6 +146,35 @@ const pt = {
     declinedOffer: 'Recusei a oferta',
     duplicate: 'Duplicada',
   } satisfies Record<DiscardReason, string>,
+  workModes: {
+    remote: 'Remoto',
+    hybrid: 'Híbrido',
+    onSite: 'Presencial',
+  } satisfies Record<WorkMode, string>,
+  newPosting: {
+    title: 'Nova vaga',
+    hint: 'Entra em Vou aplicar, sem nota de fit.',
+    fields: {
+      title: 'Título',
+      company: 'Empresa',
+      url: 'Link do anúncio',
+      workMode: 'Modo de trabalho',
+      location: 'Local',
+      level: 'Nível',
+      international: 'Vaga internacional',
+      salaryText: 'Salário',
+      channel: 'Canal',
+      publishedAt: 'Publicada em',
+      terms: 'Termos (separados por vírgula)',
+    } satisfies Record<keyof NewPosting, string>,
+    required: 'Obrigatório.',
+    submit: 'Adicionar',
+    saving: 'Adicionando…',
+    cancel: 'Cancelar',
+    failed: 'Não foi possível adicionar a vaga. Tente de novo.',
+    added: (company: string) => `${company} entrou em Vou aplicar.`,
+    alreadyThere: (company: string) => `${company}: essa vaga já estava no funil.`,
+  },
   origins: {
     automatedSearch: 'Busca automática',
     emailAlert: 'Alerta de e-mail',
@@ -298,6 +335,35 @@ const en: FunnelText = {
     positionClosed: 'Position closed',
     declinedOffer: 'I declined the offer',
     duplicate: 'Duplicate',
+  },
+  workModes: {
+    remote: 'Remote',
+    hybrid: 'Hybrid',
+    onSite: 'On-site',
+  },
+  newPosting: {
+    title: 'New job',
+    hint: 'It goes to To apply, with no fit score.',
+    fields: {
+      title: 'Title',
+      company: 'Company',
+      url: 'Posting link',
+      workMode: 'Work mode',
+      location: 'Location',
+      level: 'Level',
+      international: 'International job',
+      salaryText: 'Salary',
+      channel: 'Channel',
+      publishedAt: 'Published on',
+      terms: 'Terms (comma-separated)',
+    },
+    required: 'Required.',
+    submit: 'Add',
+    saving: 'Adding…',
+    cancel: 'Cancel',
+    failed: "Couldn't add the job. Try again.",
+    added: (company) => `${company} went to To apply.`,
+    alreadyThere: (company) => `${company}: this job was already in the funnel.`,
   },
   origins: {
     automatedSearch: 'Automated search',

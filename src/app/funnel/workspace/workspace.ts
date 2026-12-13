@@ -1,11 +1,13 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FunnelStore } from '../data/funnel-store';
 import { injectFunnelText } from '../funnel.i18n';
+import { FunnelSession } from '../data/funnel-session';
+import { NewPostingDialog } from './new-posting-dialog';
 
 @Component({
   selector: 'app-workspace',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, NewPostingDialog],
   templateUrl: './workspace.html',
   styleUrl: './workspace.scss',
 })
@@ -13,6 +15,9 @@ export class Workspace {
   private readonly router = inject(Router);
   protected readonly store = inject(FunnelStore);
   protected readonly t = injectFunnelText();
+  protected readonly session = inject(FunnelSession);
+  /** O formulário de nova vaga está aberto. */
+  protected readonly adding = signal(false);
 
   protected readonly today = computed(() =>
     new Intl.DateTimeFormat(this.t().locale, {
@@ -47,6 +52,13 @@ export class Workspace {
 
   constructor() {
     void this.store.load();
+  }
+
+  /** Abre no kanban a Opportunity que ficou no funil, nova ou a que já existia. */
+  protected showRegistered(registered: { id: string; existing: boolean }): void {
+    void this.router.navigate(['/funnel/kanban'], {
+      queryParams: { open: registered.id, registered: registered.existing ? 'existing' : 'new' },
+    });
   }
 
   protected highlightLate(): void {

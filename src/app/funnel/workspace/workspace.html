@@ -22,9 +22,11 @@
       <button type="button" class="btn btn-ghost btn-sm" disabled [title]="t().workspace.soon">
         ⚙ {{ t().workspace.reminders }}
       </button>
-      <button type="button" class="btn btn-primary btn-sm" disabled [title]="t().workspace.soon">
-        {{ t().workspace.newJob }}
-      </button>
+      @if (session.signedIn) {
+        <button type="button" class="btn btn-primary btn-sm" (click)="adding.set(true)">
+          {{ t().workspace.newJob }}
+        </button>
+      }
     </div>
   </div>
 
@@ -55,3 +57,7 @@
 
   <router-outlet />
 </main>
+
+@if (adding()) {
+  <app-new-posting-dialog (registered)="showRegistered($event)" (closed)="adding.set(false)" />
+}

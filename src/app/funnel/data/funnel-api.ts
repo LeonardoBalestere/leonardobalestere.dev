@@ -1,5 +1,14 @@
 import { InjectionToken, inject } from '@angular/core';
-import { DashboardSummary, DiscardReason, Job, Origin, Stage } from '../funnel.models';
+import {
+  DashboardSummary,
+  DiscardReason,
+  Job,
+  NewPosting,
+  Origin,
+  Registration,
+  Stage,
+  WorkMode,
+} from '../funnel.models';
 import { createSampleJobs, createSampleSummary } from './sample-data';
 import { FunnelSession } from './funnel-session';
 import { components } from './funnel-api.contract';
@@ -30,6 +39,8 @@ export interface FunnelApi {
   /** Responde onde a Opportunity ficou; recusas chegam como FunnelApiError. */
   moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob>;
   saveNotes(id: string, notes: string): Promise<void>;
+  /** Provisório: só o dono adiciona uma vaga à mão (ver HttpFunnelApi.registerPosting). */
+  registerPosting(posting: NewPosting): Promise<Registration>;
 }
 
 /**
@@ -57,6 +68,10 @@ export class DemoFunnelApi implements FunnelApi {
 
   saveNotes(): Promise<void> {
     return Promise.resolve();
+  }
+
+  registerPosting(): Promise<Registration> {
+    return Promise.reject(new Error('A demonstração não adiciona vagas.'));
   }
 }
 
@@ -103,6 +118,12 @@ const REASON_TO_API: Record<DiscardReason, ApiDiscardReason> = {
   positionClosed: 'PostingClosed',
   declinedOffer: 'OfferDeclined',
   duplicate: 'Duplicate',
+};
+
+const WORK_MODE_TO_API: Record<WorkMode, Schemas['WorkMode']> = {
+  remote: 'Remote',
+  hybrid: 'Hybrid',
+  onSite: 'OnSite',
 };
 
 const ORIGIN_FROM_API: Record<Schemas['Origin'], Origin> = {
@@ -167,7 +188,51 @@ export class HttpFunnelApi implements FunnelApi {
     await this.request('PUT', `/v1/opportunities/${id}/notes`, body);
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /**
+   * PROVISÓRIO: o único lugar que chama `POST /v1/opportunities` (ADR 0011 do job-funnel). A fase
+   * 2 tira a operação da v1 e a entrada manual passa ao Catálogo; troque só este método.
+   * Uma vaga à mão entra em To apply, sem avaliação de fit; um link que o funil já tem responde
+   * 200 com a Opportunity existente em vez de 201.
+   */
+  async registerPosting(posting: NewPosting): Promise<Registration> {
+    const body: Schemas['RegisterPostingRequest'] = {
+      title: posting.title,
+      company: posting.company,
+      url: posting.url,
+      workMode: WORK_MODE_TO_API[posting.workMode],
+      origin: 'Manual',
+      location: posting.location || null,
+      level: posting.level || null,
+      international: posting.international ?? false,
+      salaryText: posting.salaryText || null,
+      channel: posting.channel || null,
+      publishedAt: posting.publishedAt || null,
+      terms: posting.terms?.length ? posting.terms : null,
+      postingVersion: 1,
+    };
+    let status = 0;
+    try {
+      const registered = await this.request<Schemas['RegisteredOpportunity']>(
+        'POST',
+        '/v1/opportunities',
+        body,
+        (answered) => (status = answered),
+      );
+      return { kind: status === 201 ? 'created' : 'existing', id: registered.id };
+    } catch (error) {
+      if (error instanceof FunnelApiError && error.status === 400 && error.problem?.errors) {
+        return { kind: 'invalid', errors: error.problem.errors };
+      }
+      throw error;
+    }
+  }
+
+  private async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    onStatus?: (status: number) => void,
+  ): Promise<T> {
     const headers: Record<string, string> = {};
     const token = this.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -191,6 +256,7 @@ export class HttpFunnelApi implements FunnelApi {
         `${method} ${path} respondeu ${response.status}.`,
       );
     }
+    onStatus?.(response.status);
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
 }

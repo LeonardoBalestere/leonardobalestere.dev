@@ -1,5 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { DashboardSummary, DiscardReason, Job, Stage } from '../funnel.models';
+import {
+  DashboardSummary,
+  DiscardReason,
+  Job,
+  NewPosting,
+  Registration,
+  Stage,
+} from '../funnel.models';
 import { FUNNEL_API, FunnelApiError, MovedJob } from './funnel-api';
 
 /** As notas de uma Opportunity, lidas quando ela é aberta. */
@@ -105,6 +112,13 @@ export class FunnelStore {
       }
       return { kind: 'failed' };
     }
+  }
+
+  /** Adiciona uma vaga à mão e relê a lista, que é uma requisição só. */
+  async register(posting: NewPosting): Promise<Registration> {
+    const result = await this.api.registerPosting(posting);
+    if (result.kind !== 'invalid') await this.reload();
+    return result;
   }
 
   private replace(changed: Job): void {
