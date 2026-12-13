@@ -21,10 +21,13 @@ function path(...steps: [Stage, number][]): StageTransition[] {
   return steps.map(([stage, days], i) => ({ stage, at: daysAgo(days, i === 0 ? 7 : 10 + i, 33) }));
 }
 
-type JobSeed = Omit<Job, 'stage' | 'notes' | 'url' | 'location'> &
-  Partial<Pick<Job, 'notes' | 'location'>>;
+/** Vaga de exemplo com as notas que a demonstração devolve ao abri-la. */
+export type SampleJob = Job & { notes: string };
 
-function job(seed: JobSeed): Job {
+type JobSeed = Omit<SampleJob, 'stage' | 'notes' | 'url' | 'location'> &
+  Partial<Pick<SampleJob, 'notes' | 'location'>>;
+
+function job(seed: JobSeed): SampleJob {
   return {
     location: 'Remoto',
     notes: '',
@@ -34,7 +37,7 @@ function job(seed: JobSeed): Job {
   };
 }
 
-export function createSampleJobs(): Job[] {
+export function createSampleJobs(): SampleJob[] {
   return [
     job({
       id: '101',

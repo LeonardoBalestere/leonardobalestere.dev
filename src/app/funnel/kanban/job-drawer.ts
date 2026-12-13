@@ -10,6 +10,7 @@ import {
 import { Job, STAGES, Stage } from '../funnel.models';
 import { injectFunnelText } from '../funnel.i18n';
 import { fitLevel } from './job-card';
+import { NotesState } from '../data/funnel-store';
 
 /** Painel lateral com detalhes, histórico e notas da vaga. */
 @Component({
@@ -85,13 +86,32 @@ import { fitLevel } from './job-card';
 
       <label class="notes">
         <span class="mono-kicker">{{ t().job.notes }}</span>
-        <textarea
-          class="field"
-          [placeholder]="t().job.notesPlaceholder"
-          [value]="job().notes"
-          (blur)="onNotesBlur($event)"
-        ></textarea>
+        @switch (notes().status) {
+          @case ('loaded') {
+            <textarea
+              class="field"
+              [placeholder]="t().job.notesPlaceholder"
+              [value]="notesText()"
+              (blur)="onNotesBlur($event)"
+            ></textarea>
+          }
+          @case ('failed') {
+            <textarea class="field" readonly aria-describedby="notes-failed"></textarea>
+          }
+          @default {
+            <textarea class="field" readonly aria-busy="true" [placeholder]="t().job.notesLoading">
+            </textarea>
+          }
+        }
       </label>
+      @if (notes().status === 'failed') {
+        <p class="notes-failed" id="notes-failed" role="alert">
+          {{ t().job.notesFailed }}
+          <button type="button" class="btn btn-ghost btn-sm" (click)="retryNotes.emit()">
+            {{ t().job.notesRetry }}
+          </button>
+        </p>
+      }
     </dialog>
   `,
   styles: `
@@ -227,6 +247,15 @@ import { fitLevel } from './job-card';
       font-size: 10.5px;
       color: var(--text-faint);
     }
+    .notes-failed {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: -8px 0 0;
+      font-size: 13px;
+      color: var(--red);
+    }
     .notes {
       display: flex;
       flex-direction: column;
@@ -236,12 +265,18 @@ import { fitLevel } from './job-card';
 })
 export class JobDrawer {
   readonly job = input.required<Job>();
+  readonly notes = input.required<NotesState>();
   readonly closed = output<void>();
+  readonly retryNotes = output<void>();
   readonly stageChange = output<Stage>();
   readonly notesChange = output<string>();
 
   protected readonly t = injectFunnelText();
   protected readonly stages = STAGES;
+  protected readonly notesText = computed(() => {
+    const notes = this.notes();
+    return notes.status === 'loaded' ? notes.text : '';
+  });
   protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -270,6 +305,7 @@ export class JobDrawer {
 
   protected onNotesBlur(event: Event): void {
     const notes = (event.target as HTMLTextAreaElement).value;
-    if (notes !== this.job().notes) this.notesChange.emit(notes);
+    if (this.notes().status === 'loaded' && notes !== this.notesText())
+      this.notesChange.emit(notes);
   }
 }

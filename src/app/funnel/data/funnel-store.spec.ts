@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FunnelStore, daysInStage } from './funnel-store';
 import { Job } from '../funnel.models';
+import { FUNNEL_API, FunnelApi } from './funnel-api';
 
 describe('FunnelStore', () => {
   let store: FunnelStore;
@@ -44,10 +45,56 @@ describe('FunnelStore', () => {
     }
   });
 
-  it('saves notes', async () => {
+  it('reads notes when an Opportunity is opened, then saves them', async () => {
     const job = store.jobs()[0];
+    expect(store.notes()[job.id]).toBeUndefined();
+
+    await store.openNotes(job.id);
+    expect(store.notes()[job.id]?.status).toBe('loaded');
+
     await store.saveNotes(job.id, 'Falar com a recrutadora');
-    expect(store.jobs()[0].notes).toBe('Falar com a recrutadora');
+    expect(store.notes()[job.id]).toEqual({ status: 'loaded', text: 'Falar com a recrutadora' });
+  });
+});
+
+describe('FunnelStore notes', () => {
+  function storeWith(getNotes: () => Promise<string>, saveNotes = vi.fn()) {
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: {
+        getJobs: async () => [],
+        getSummary: async () => null,
+        moveJob: async () => undefined,
+        getNotes,
+        saveNotes,
+      } as unknown as FunnelApi,
+    });
+    return TestBed.inject(FunnelStore);
+  }
+
+  it('shows loading until the notes arrive', async () => {
+    let resolve!: (notes: string) => void;
+    const store = storeWith(() => new Promise((r) => (resolve = r)));
+
+    const opening = store.openNotes('1');
+    expect(store.notes()['1']).toEqual({ status: 'loading' });
+    resolve('oi');
+    await opening;
+
+    expect(store.notes()['1']).toEqual({ status: 'loaded', text: 'oi' });
+  });
+
+  it('marks a failed read, refuses to save over it, and reads again on retry', async () => {
+    const getNotes = vi.fn().mockRejectedValueOnce(new Error('503')).mockResolvedValue('oi');
+    const saveNotes = vi.fn();
+    const store = storeWith(getNotes, saveNotes);
+
+    await store.openNotes('1');
+    expect(store.notes()['1']).toEqual({ status: 'failed' });
+    await expect(store.saveNotes('1', 'novo')).rejects.toThrow();
+    expect(saveNotes).not.toHaveBeenCalled();
+
+    await store.openNotes('1');
+    expect(store.notes()['1']).toEqual({ status: 'loaded', text: 'oi' });
   });
 });
 

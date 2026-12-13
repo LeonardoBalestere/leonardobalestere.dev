@@ -142,6 +142,11 @@ export class Kanban implements OnDestroy {
     if (job) void this.move(job, 'discarded', reason);
   }
 
+  protected open(job: Job): void {
+    this.selectedId.set(job.id);
+    void this.store.openNotes(job.id);
+  }
+
   protected saveNotes(job: Job, notes: string): void {
     void this.store.saveNotes(job.id, notes).then(() => this.showToast(this.t().job.notesSaved));
   }
