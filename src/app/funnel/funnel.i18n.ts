@@ -69,6 +69,11 @@ const pt = {
     today: 'hoje',
     daysShort: (n: number) => `${n}d`,
     moved: (company: string, from: string, to: string) => `${company}: ${from} → ${to}`,
+    changedElsewhere: (company: string) =>
+      `${company} mudou desde que o quadro foi carregado; o quadro foi atualizado.`,
+    refused: (company: string, reason: string) =>
+      `${company}: o funil recusou a mudança${reason ? `: ${reason}` : '.'}`,
+    moveFailed: (company: string) => `${company}: não foi possível mudar o status. Tente de novo.`,
   },
   job: {
     id: (id: string) => `// vaga #${id.slice(0, 8)}`,
@@ -87,6 +92,8 @@ const pt = {
     notesLoading: 'Carregando as notas…',
     notesFailed: 'Não foi possível ler as notas.',
     notesRetry: 'Tentar de novo',
+    notesUnsaved: 'Notas não salvas.',
+    notesRetrySave: 'Salvar de novo',
   },
   discard: {
     title: 'Por que descartar?',
@@ -223,6 +230,11 @@ const en: FunnelText = {
     today: 'today',
     daysShort: (n) => `${n}d`,
     moved: (company, from, to) => `${company}: ${from} → ${to}`,
+    changedElsewhere: (company) =>
+      `${company} changed since the board was loaded; the board was refreshed.`,
+    refused: (company, reason) =>
+      `${company}: the funnel refused the change${reason ? `: ${reason}` : '.'}`,
+    moveFailed: (company) => `${company}: couldn't change the status. Try again.`,
   },
   job: {
     id: (id) => `// job #${id.slice(0, 8)}`,
@@ -241,6 +253,8 @@ const en: FunnelText = {
     notesLoading: 'Loading notes…',
     notesFailed: "Couldn't read the notes.",
     notesRetry: 'Try again',
+    notesUnsaved: 'Notes not saved.',
+    notesRetrySave: 'Save again',
   },
   discard: {
     title: 'Why discard it?',

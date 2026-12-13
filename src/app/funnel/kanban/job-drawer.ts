@@ -104,6 +104,18 @@ import { NotesState } from '../data/funnel-store';
           }
         }
       </label>
+      @if (unsaved()) {
+        <p class="notes-failed" role="alert">
+          {{ t().job.notesUnsaved }}
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            (click)="notesChange.emit(notesText())"
+          >
+            {{ t().job.notesRetrySave }}
+          </button>
+        </p>
+      }
       @if (notes().status === 'failed') {
         <p class="notes-failed" id="notes-failed" role="alert">
           {{ t().job.notesFailed }}
@@ -276,6 +288,10 @@ export class JobDrawer {
   protected readonly notesText = computed(() => {
     const notes = this.notes();
     return notes.status === 'loaded' ? notes.text : '';
+  });
+  protected readonly unsaved = computed(() => {
+    const notes = this.notes();
+    return notes.status === 'loaded' && notes.unsaved === true;
   });
   protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
