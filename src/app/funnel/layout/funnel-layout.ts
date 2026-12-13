@@ -5,6 +5,8 @@ import { filter, map } from 'rxjs';
 import { LanguageService } from '../../language';
 import { ThemeService } from '../../theme';
 import { injectFunnelText } from '../funnel.i18n';
+import { FunnelSession } from '../data/funnel-session';
+import { PageLocation } from '../data/page-location';
 
 @Component({
   selector: 'app-funnel-layout',
@@ -17,6 +19,8 @@ export class FunnelLayout {
   protected readonly themeService = inject(ThemeService);
   protected readonly languageService = inject(LanguageService);
   protected readonly t = injectFunnelText();
+  protected readonly session = inject(FunnelSession);
+  private readonly location = inject(PageLocation);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -31,4 +35,10 @@ export class FunnelLayout {
     const segment = this.url().split(/[?#]/)[0].split('/').filter(Boolean)[1];
     return segment ?? '';
   });
+
+  /** Sai e recarrega, para o funil renascer na demonstração. */
+  protected signOut(): void {
+    this.session.signOut();
+    this.location.assign('/funnel/dashboard');
+  }
 }

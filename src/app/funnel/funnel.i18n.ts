@@ -7,6 +7,7 @@ const pt = {
   topbar: {
     portfolio: 'Portfólio',
     signIn: 'Entrar',
+    signOut: 'Sair',
     themeToLight: 'Mudar para tema claro',
     themeToDark: 'Mudar para tema escuro',
   },
@@ -155,6 +156,7 @@ const en: FunnelText = {
   topbar: {
     portfolio: 'Portfolio',
     signIn: 'Sign in',
+    signOut: 'Sign out',
     themeToLight: 'Switch to light theme',
     themeToDark: 'Switch to dark theme',
   },
