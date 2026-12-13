@@ -36,7 +36,11 @@
       >
         {{ themeService.theme() === 'dark' ? '☀' : '☾' }}
       </button>
-      @if (section() !== 'login') {
+      @if (session.signedIn) {
+        <button type="button" class="btn btn-ghost btn-sm" (click)="signOut()">
+          {{ t().topbar.signOut }}
+        </button>
+      } @else if (section() !== 'login') {
         <a class="btn btn-ghost btn-sm" routerLink="/funnel/login">{{ t().topbar.signIn }}</a>
       }
     </div>
