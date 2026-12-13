@@ -214,3 +214,27 @@ describe('FunnelStore notes saves', () => {
     expect(store.notes()['1']).toEqual({ status: 'loaded', text: 'depois' });
   });
 });
+
+describe('FunnelStore registration', () => {
+  it('reloads the list, in one request, after adding a posting', async () => {
+    const getJobs = vi.fn(async () => []);
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: {
+        getJobs,
+        getSummary: async () => null,
+        registerPosting: async () => ({ kind: 'created', id: 'x' }),
+      } as unknown as FunnelApi,
+    });
+    const store = TestBed.inject(FunnelStore);
+
+    const result = await store.register({
+      title: 't',
+      company: 'c',
+      url: 'https://example.com',
+      workMode: 'remote',
+    });
+
+    expect(result).toEqual({ kind: 'created', id: 'x' });
+    expect(getJobs).toHaveBeenCalledTimes(1);
+  });
+});

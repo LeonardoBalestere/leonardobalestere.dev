@@ -153,4 +153,54 @@ describe('HttpFunnelApi', () => {
 
     expect((error as FunnelApiError).status).toBe(0);
   });
+
+  describe('registerPosting (provisional)', () => {
+    const posting = {
+      title: 'Backend .NET',
+      company: 'Acme',
+      url: 'https://example.com/job',
+      workMode: 'remote' as const,
+      terms: ['C#'],
+    };
+
+    function answer(status: number, body: unknown) {
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return Response.json(body, { status });
+      });
+    }
+
+    it('sends a Manual posting with no fit assessment and answers 201 as created', async () => {
+      answer(201, { id: 'new-id', postingId: 'abc' });
+      const api = new HttpFunnelApi('http://api', () => 'tok');
+
+      expect(await api.registerPosting(posting)).toEqual({ kind: 'created', id: 'new-id' });
+
+      const sent = JSON.parse(calls.at(-1)!.init!.body as string);
+      expect(calls.at(-1)!.url).toBe('http://api/v1/opportunities');
+      expect(sent).toMatchObject({ origin: 'Manual', workMode: 'Remote', terms: ['C#'] });
+      expect(sent.fitScore).toBeUndefined();
+      expect(sent.fitReason).toBeUndefined();
+    });
+
+    it('answers 200 as the Opportunity the funnel already had', async () => {
+      answer(200, { id: 'old-id', postingId: 'abc' });
+      const api = new HttpFunnelApi('http://api', () => 'tok');
+
+      expect(await api.registerPosting(posting)).toEqual({ kind: 'existing', id: 'old-id' });
+    });
+
+    it('answers a validation problem with the errors by field', async () => {
+      answer(400, {
+        status: 400,
+        errors: { url: ['An absolute http or https link is required.'] },
+      });
+      const api = new HttpFunnelApi('http://api', () => 'tok');
+
+      expect(await api.registerPosting(posting)).toEqual({
+        kind: 'invalid',
+        errors: { url: ['An absolute http or https link is required.'] },
+      });
+    });
+  });
 });

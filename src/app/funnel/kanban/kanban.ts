@@ -1,4 +1,5 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FunnelStore } from '../data/funnel-store';
 import { DiscardReason, Job, STAGES, Stage } from '../funnel.models';
 import { injectFunnelText } from '../funnel.i18n';
@@ -79,6 +80,25 @@ export class Kanban implements OnDestroy {
   protected readonly selected = computed(
     () => this.store.jobs().find((job) => job.id === this.selectedId()) ?? null,
   );
+
+  constructor() {
+    // ?open=<id> abre uma Opportunity assim que a lista a tiver (ex.: depois de adicionar uma vaga).
+    const route = inject(ActivatedRoute);
+    const router = inject(Router);
+    const params = route.snapshot.queryParamMap;
+    const openId = params.get('open');
+    const registered = params.get('registered');
+    if (!openId) return;
+    const opener = effect(() => {
+      const job = this.store.jobs().find((j) => j.id === openId);
+      if (!job) return;
+      opener.destroy();
+      this.open(job);
+      if (registered === 'new') this.showToast(this.t().newPosting.added(job.company));
+      if (registered === 'existing') this.showToast(this.t().newPosting.alreadyThere(job.company));
+      void router.navigate([], { relativeTo: route, queryParams: {}, replaceUrl: true });
+    });
+  }
 
   ngOnDestroy(): void {
     this.store.highlightLate.set(false);

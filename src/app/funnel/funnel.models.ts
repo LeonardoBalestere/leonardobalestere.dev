@@ -22,6 +22,31 @@ export type DiscardReason = (typeof DISCARD_REASONS)[number];
 /** Como a vaga entrou no funil. */
 export type Origin = 'automatedSearch' | 'emailAlert' | 'manual';
 
+export const WORK_MODES = ['remote', 'hybrid', 'onSite'] as const;
+export type WorkMode = (typeof WORK_MODES)[number];
+
+/** Uma vaga adicionada à mão; só título, empresa, link e modo de trabalho são obrigatórios. */
+export interface NewPosting {
+  title: string;
+  company: string;
+  url: string;
+  workMode: WorkMode;
+  location?: string;
+  level?: string;
+  international?: boolean;
+  salaryText?: string;
+  channel?: string;
+  /** AAAA-MM-DD */
+  publishedAt?: string;
+  terms?: string[];
+}
+
+/** O que a API respondeu ao registro: a Opportunity nova, a que já existia ou os erros por campo. */
+export type Registration =
+  | { kind: 'created'; id: string }
+  | { kind: 'existing'; id: string }
+  | { kind: 'invalid'; errors: Partial<Record<keyof NewPosting, string[]>> };
+
 export type InterviewKind = 'technical' | 'culture' | 'hr';
 
 export const COVERAGE_LEVELS = ['has', 'partial', 'toConfirm', 'gap'] as const;
