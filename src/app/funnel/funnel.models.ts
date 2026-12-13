@@ -51,6 +51,8 @@ export interface Job {
   /** Transições em ordem cronológica; a última é o status atual. */
   history: StageTransition[];
   discardReason?: DiscardReason;
+  /** ISO 8601; quando a vaga foi aplicada, se foi. */
+  appliedAt?: string;
   nextInterview?: { kind: InterviewKind; at: string };
 }
 

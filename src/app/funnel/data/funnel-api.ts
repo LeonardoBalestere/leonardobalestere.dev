@@ -4,12 +4,31 @@ import { createSampleJobs, createSampleSummary } from './sample-data';
 import { FunnelSession } from './funnel-session';
 import { components } from './funnel-api.contract';
 
+/** Onde uma Opportunity ficou depois de mudar de Status, como a API respondeu. */
+export interface MovedJob {
+  stage: Stage;
+  discardReason?: DiscardReason;
+  appliedAt?: string;
+}
+
+/** Uma recusa da API (status HTTP e problem details) ou, com status 0, uma falha de rede. */
+export class FunnelApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly problem: Schemas['HttpValidationProblemDetails'] | null,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** Contrato com o backend do funil. A tela é a mesma para o dono e para a demonstração. */
 export interface FunnelApi {
   getJobs(): Promise<Job[]>;
   getNotes(id: string): Promise<string>;
   getSummary(): Promise<DashboardSummary>;
-  moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<void>;
+  /** Responde onde a Opportunity ficou; recusas chegam como FunnelApiError. */
+  moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob>;
   saveNotes(id: string, notes: string): Promise<void>;
 }
 
@@ -32,8 +51,8 @@ export class DemoFunnelApi implements FunnelApi {
     return Promise.resolve(createSampleSummary());
   }
 
-  moveJob(): Promise<void> {
-    return Promise.resolve();
+  moveJob(_id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob> {
+    return Promise.resolve({ stage, discardReason: reason });
   }
 
   saveNotes(): Promise<void> {
@@ -124,7 +143,7 @@ export class HttpFunnelApi implements FunnelApi {
     return Promise.resolve(createSampleSummary());
   }
 
-  async moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<void> {
+  async moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob> {
     const change: Schemas['ChangeStatusRequest'] = {
       status: STAGE_TO_STATUS[stage],
       discardReason: reason ? REASON_TO_API[reason] : null,
@@ -136,6 +155,11 @@ export class HttpFunnelApi implements FunnelApi {
       change,
     );
     this.versions.set(id, changed.version);
+    return {
+      stage: STATUS_TO_STAGE[changed.status],
+      discardReason: changed.discardReason ? REASON_FROM_API[changed.discardReason] : undefined,
+      appliedAt: changed.appliedAt ?? undefined,
+    };
   }
 
   async saveNotes(id: string, notes: string): Promise<void> {
@@ -148,12 +172,25 @@ export class HttpFunnelApi implements FunnelApi {
     const token = this.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`${method} ${path} respondeu ${response.status}.`);
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (error) {
+      throw new FunnelApiError(0, null, `${method} ${path} não chegou à API: ${String(error)}`);
+    }
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as
+        Schemas['HttpValidationProblemDetails'] | null;
+      throw new FunnelApiError(
+        response.status,
+        problem,
+        `${method} ${path} respondeu ${response.status}.`,
+      );
+    }
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
 }
@@ -179,6 +216,7 @@ function toJob(item: ApiOpportunity): Job {
     stage,
     history,
     discardReason: item.discardReason ? REASON_FROM_API[item.discardReason] : undefined,
+    appliedAt: item.appliedAt ?? undefined,
   };
 }
 

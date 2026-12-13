@@ -1,10 +1,24 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DashboardSummary, DiscardReason, Job, Stage } from '../funnel.models';
-import { FUNNEL_API } from './funnel-api';
+import { FUNNEL_API, FunnelApiError, MovedJob } from './funnel-api';
 
 /** As notas de uma Opportunity, lidas quando ela é aberta. */
 export type NotesState =
-  { status: 'loading' } | { status: 'loaded'; text: string } | { status: 'failed' };
+  | { status: 'loading' }
+  /** `unsaved`: o texto é o que o dono digitou e a API não aceitou. */
+  | { status: 'loaded'; text: string; unsaved?: boolean }
+  | { status: 'failed' };
+
+/** Como terminou uma mudança de Status. */
+export type MoveOutcome =
+  /** A API aceitou; o card mostra a resposta dela. */
+  | { kind: 'moved' }
+  /** 409: a Opportunity mudou desde que a lista foi lida; o quadro foi recarregado. */
+  | { kind: 'changedElsewhere' }
+  /** 422: uma regra do funil recusou; o card voltou. */
+  | { kind: 'refused'; reason: string }
+  /** Outra recusa ou falha de rede; o card voltou. */
+  | { kind: 'failed' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -46,30 +60,55 @@ export class FunnelStore {
     return this.loading;
   }
 
+  /** Lê a lista de novo, mesmo já carregada. */
+  async reload(): Promise<void> {
+    const jobs = await this.api.getJobs();
+    this.jobs.set(jobs);
+  }
+
   isLate(job: Job): boolean {
     return job.stage === 'applied' && daysInStage(job) > this.returnDays();
   }
 
-  /** Muda o status. Descartar exige motivo. */
-  async move(id: string, stage: Stage, reason?: DiscardReason): Promise<void> {
+  /**
+   * Muda o status: o card muda na hora e depois mostra o que a API aceitou, ou volta se ela
+   * recusar. Descartar exige motivo.
+   */
+  async move(id: string, stage: Stage, reason?: DiscardReason): Promise<MoveOutcome> {
     if (stage === 'discarded' && !reason) {
       throw new Error('Descartar uma vaga exige motivo.');
     }
+    const before = this.jobs().find((job) => job.id === id);
+    if (!before || before.stage === stage) return { kind: 'moved' };
     const at = new Date().toISOString();
-    this.jobs.update((jobs) =>
-      jobs.map((job) =>
-        job.id !== id || job.stage === stage
-          ? job
-          : {
-              ...job,
-              stage,
-              history: [...job.history, { stage, at }],
-              discardReason: stage === 'discarded' ? reason : undefined,
-              nextInterview: stage === 'interview' ? job.nextInterview : undefined,
-            },
-      ),
-    );
-    await this.api.moveJob(id, stage, reason);
+    this.replace({
+      ...before,
+      stage,
+      history: [...before.history, { stage, at }],
+      discardReason: stage === 'discarded' ? reason : undefined,
+      nextInterview: stage === 'interview' ? before.nextInterview : undefined,
+    });
+    try {
+      const moved = await this.api.moveJob(id, stage, reason);
+      const current = this.jobs().find((job) => job.id === id);
+      if (current) this.replace(withAnswer(current, moved));
+      return { kind: 'moved' };
+    } catch (error) {
+      const status = error instanceof FunnelApiError ? error.status : 0;
+      if (status === 409) {
+        await this.reload().catch(() => this.replace(before));
+        return { kind: 'changedElsewhere' };
+      }
+      this.replace(before);
+      if (status === 422 && error instanceof FunnelApiError) {
+        return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
+      }
+      return { kind: 'failed' };
+    }
+  }
+
+  private replace(changed: Job): void {
+    this.jobs.update((jobs) => jobs.map((job) => (job.id === changed.id ? changed : job)));
   }
 
   /** Lê as notas ao abrir a Opportunity; uma leitura que falhou pode ser tentada de novo. */
@@ -84,14 +123,41 @@ export class FunnelStore {
     }
   }
 
-  /** Só depois de uma leitura bem-sucedida, para não apagar notas que a tela não viu. */
-  async saveNotes(id: string, text: string): Promise<void> {
+  /**
+   * Só depois de uma leitura bem-sucedida, para não apagar notas que a tela não viu. Se a API não
+   * aceitar, o texto digitado fica, marcado como não salvo. Responde se salvou.
+   */
+  async saveNotes(id: string, text: string): Promise<boolean> {
     if (this.notes()[id]?.status !== 'loaded') throw new Error('As notas ainda não foram lidas.');
     this.setNotes(id, { status: 'loaded', text });
-    await this.api.saveNotes(id, text);
+    try {
+      await this.api.saveNotes(id, text);
+      return true;
+    } catch {
+      this.setNotes(id, { status: 'loaded', text, unsaved: true });
+      return false;
+    }
   }
 
   private setNotes(id: string, state: NotesState): void {
     this.notes.update((notes) => ({ ...notes, [id]: state }));
   }
+}
+
+/** O card como a API respondeu: Status, Discard Reason e data de aplicação. */
+function withAnswer(job: Job, moved: MovedJob): Job {
+  const history = job.history.map((step, index) =>
+    index === job.history.length - 1 ? { ...step, stage: moved.stage } : step,
+  );
+  if (moved.appliedAt && !history.some((step) => step.stage === 'applied')) {
+    history.push({ stage: 'applied', at: moved.appliedAt });
+    history.sort((a, b) => a.at.localeCompare(b.at));
+  }
+  return {
+    ...job,
+    stage: moved.stage,
+    discardReason: moved.discardReason,
+    appliedAt: moved.appliedAt,
+    history,
+  };
 }

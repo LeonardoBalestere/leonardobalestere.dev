@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FunnelStore, daysInStage } from './funnel-store';
 import { Job } from '../funnel.models';
-import { FUNNEL_API, FunnelApi } from './funnel-api';
+import { FUNNEL_API, FunnelApi, FunnelApiError } from './funnel-api';
 
 describe('FunnelStore', () => {
   let store: FunnelStore;
@@ -103,5 +103,114 @@ describe('daysInStage', () => {
     const now = Date.parse('2026-11-16T12:00:00Z');
     const job = { history: [{ stage: 'applied', at: '2026-11-06T09:00:00Z' }] } as Job;
     expect(daysInStage(job, now)).toBe(10);
+  });
+});
+
+describe('FunnelStore Status changes', () => {
+  const job: Job = {
+    id: '1',
+    title: 'Backend',
+    company: 'Acme',
+    location: 'Remoto',
+    url: 'https://example.com',
+    fit: 80,
+    fitReason: '',
+    channel: 'LinkedIn',
+    origin: 'manual',
+    requiredTerms: [],
+    niceToHaveTerms: [],
+    stage: 'toApply',
+    history: [
+      { stage: 'new', at: '2026-12-01T10:00:00Z' },
+      { stage: 'toApply', at: '2026-12-02T10:00:00Z' },
+    ],
+  };
+
+  function storeWith(moveJob: FunnelApi['moveJob'], getJobs = vi.fn(async () => [job])) {
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: {
+        getJobs,
+        getSummary: async () => null,
+        moveJob,
+        getNotes: async () => '',
+        saveNotes: async () => undefined,
+      } as unknown as FunnelApi,
+    });
+    return TestBed.inject(FunnelStore);
+  }
+
+  const refusal = (status: number, detail?: string) =>
+    new FunnelApiError(status, detail ? { detail } : null, String(status));
+
+  it('shows what the API accepted', async () => {
+    const store = storeWith(async () => ({
+      stage: 'applied',
+      appliedAt: '2026-12-03T09:00:00Z',
+    }));
+    await store.load();
+
+    expect(await store.move('1', 'applied')).toEqual({ kind: 'moved' });
+
+    const moved = store.jobs()[0];
+    expect(moved.stage).toBe('applied');
+    expect(moved.appliedAt).toBe('2026-12-03T09:00:00Z');
+    expect(moved.history.at(-1)?.stage).toBe('applied');
+  });
+
+  it('reloads the board on 409', async () => {
+    const elsewhere = { ...job, stage: 'interview' as const };
+    const getJobs = vi.fn().mockResolvedValueOnce([job]).mockResolvedValueOnce([elsewhere]);
+    const store = storeWith(() => Promise.reject(refusal(409)), getJobs);
+    await store.load();
+
+    expect(await store.move('1', 'applied')).toEqual({ kind: 'changedElsewhere' });
+
+    expect(getJobs).toHaveBeenCalledTimes(2);
+    expect(store.jobs()[0].stage).toBe('interview');
+  });
+
+  it('puts the card back and gives the reason on 422', async () => {
+    const store = storeWith(() => Promise.reject(refusal(422, 'Not allowed.')));
+    await store.load();
+
+    expect(await store.move('1', 'offer')).toEqual({ kind: 'refused', reason: 'Not allowed.' });
+
+    expect(store.jobs()[0]).toEqual(job);
+  });
+
+  it.each([400, 403, 404, 429, 0])('puts the card back on %i', async (status) => {
+    const store = storeWith(() => Promise.reject(refusal(status)));
+    await store.load();
+
+    expect(await store.move('1', 'discarded', 'duplicate')).toEqual({ kind: 'failed' });
+
+    expect(store.jobs()[0]).toEqual(job);
+  });
+});
+
+describe('FunnelStore notes saves', () => {
+  function storeWith(saveNotes: FunnelApi['saveNotes']) {
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: {
+        getJobs: async () => [],
+        getSummary: async () => null,
+        moveJob: async () => ({ stage: 'new' }),
+        getNotes: async () => 'antes',
+        saveNotes,
+      } as unknown as FunnelApi,
+    });
+    return TestBed.inject(FunnelStore);
+  }
+
+  it('keeps the typed text, marked unsaved, when the save fails, and saves it on retry', async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error('503')).mockResolvedValue(undefined);
+    const store = storeWith(save);
+    await store.openNotes('1');
+
+    expect(await store.saveNotes('1', 'depois')).toBe(false);
+    expect(store.notes()['1']).toEqual({ status: 'loaded', text: 'depois', unsaved: true });
+
+    expect(await store.saveNotes('1', 'depois')).toBe(true);
+    expect(store.notes()['1']).toEqual({ status: 'loaded', text: 'depois' });
   });
 });

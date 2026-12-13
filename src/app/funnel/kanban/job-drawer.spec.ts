@@ -47,4 +47,15 @@ describe('JobDrawer notes', () => {
     textarea.dispatchEvent(new Event('blur'));
     expect(changed).toHaveBeenCalledWith('novo');
   });
+
+  it('marks notes the API refused as unsaved and offers to save them again', () => {
+    const { fixture, root } = render({ status: 'loaded', text: 'digitado', unsaved: true });
+    const changed = vi.fn();
+    fixture.componentInstance.notesChange.subscribe(changed);
+
+    expect(root.querySelector('textarea')!.value).toBe('digitado');
+    expect(root.querySelector('[role=alert]')!.textContent).toContain('Notas não salvas');
+    (root.querySelector('[role=alert] button') as HTMLButtonElement).click();
+    expect(changed).toHaveBeenCalledWith('digitado');
+  });
 });

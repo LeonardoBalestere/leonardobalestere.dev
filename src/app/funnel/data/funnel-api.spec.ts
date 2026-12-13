@@ -1,4 +1,4 @@
-import { HttpFunnelApi } from './funnel-api';
+import { FunnelApiError, HttpFunnelApi } from './funnel-api';
 
 describe('HttpFunnelApi', () => {
   const opportunity = {
@@ -106,5 +106,51 @@ describe('HttpFunnelApi', () => {
       .map((call) => JSON.parse(call.init!.body as string));
     expect(accept.status).toBe('Accepted');
     expect(discard).toMatchObject({ status: 'Discarded', discardReason: 'Duplicate' });
+  });
+
+  it('answers where the Opportunity stands after a Status change', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.endsWith('/transitions')
+        ? Response.json({
+            id: opportunity.id,
+            status: 'Applied',
+            discardReason: null,
+            appliedAt: '2026-12-03T10:00:00Z',
+            version: 4,
+          })
+        : Response.json({ items: [opportunity] }),
+    );
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+    await api.getJobs();
+
+    expect(await api.moveJob(opportunity.id, 'applied')).toEqual({
+      stage: 'applied',
+      discardReason: undefined,
+      appliedAt: '2026-12-03T10:00:00Z',
+    });
+  });
+
+  it('turns a refusal into a FunnelApiError with the problem details', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ status: 422, detail: 'Cannot skip Applied.' }, { status: 422 }),
+    );
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    const error = await api.moveJob(opportunity.id, 'interview').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(FunnelApiError);
+    expect((error as FunnelApiError).status).toBe(422);
+    expect((error as FunnelApiError).problem?.detail).toBe('Cannot skip Applied.');
+  });
+
+  it('turns a network failure into a FunnelApiError with status 0', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    const error = await api.saveNotes(opportunity.id, 'x').catch((e: unknown) => e);
+
+    expect((error as FunnelApiError).status).toBe(0);
   });
 });
