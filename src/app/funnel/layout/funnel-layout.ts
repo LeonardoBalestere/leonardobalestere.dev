@@ -36,9 +36,8 @@ export class FunnelLayout {
     return segment ?? '';
   });
 
-  /** Sai e recarrega, para o funil renascer na demonstração. */
+  /** Sai (também do Hosted UI, se houver) e recarrega, para o funil renascer na demonstração. */
   protected signOut(): void {
-    this.session.signOut();
-    this.location.assign('/funnel/dashboard');
+    this.location.assign(this.session.signOut() ?? '/funnel/dashboard');
   }
 }

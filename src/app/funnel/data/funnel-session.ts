@@ -51,8 +51,18 @@ export class FunnelSession {
     if (stored) sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ ...stored, expiresAt: 0 }));
   }
 
-  signOut(): void {
+  /**
+   * Apaga o token da aba e responde para onde ir: o logout do Hosted UI, que encerra a sessão do
+   * Cognito e volta ao signOutUri, ou nulo quando basta recarregar o funil.
+   */
+  signOut(): string | null {
     sessionStorage.removeItem(TOKEN_KEY);
+    if (this.auth.kind !== 'cognito' || !this.auth.signOutUri) return null;
+    const params = new URLSearchParams({
+      client_id: this.auth.clientId,
+      logout_uri: this.auth.signOutUri,
+    });
+    return `${this.auth.hostedUi}/logout?${params}`;
   }
 
   private stored(): StoredToken | null {

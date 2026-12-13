@@ -9,6 +9,11 @@ export type FunnelAuth =
       clientId: string;
       /** Deve estar nos callback_urls do user pool. */
       redirectUri: string;
+      /**
+       * Deve estar nos logout_urls do user pool. Com ele, sair também encerra a sessão do Hosted UI,
+       * e o próximo login pede a senha de novo; sem ele, sair só apaga o token da aba.
+       */
+      signOutUri?: string;
     };
 
 export interface FunnelEnvironment {
