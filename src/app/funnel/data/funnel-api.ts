@@ -68,8 +68,7 @@ const STATUS_TO_STAGE: Record<ApiStatus, Stage> = {
   Applied: 'applied',
   Interview: 'interview',
   Offer: 'offer',
-  // O kanban ainda não tem a coluna de aceita; a oferta é a etapa mais próxima.
-  Accepted: 'offer',
+  Accepted: 'accepted',
   Discarded: 'discarded',
 };
 
@@ -79,6 +78,7 @@ const STAGE_TO_STATUS: Record<Stage, ApiStatus> = {
   applied: 'Applied',
   interview: 'Interview',
   offer: 'Offer',
+  accepted: 'Accepted',
   discarded: 'Discarded',
 };
 
@@ -88,8 +88,7 @@ const REASON_FROM_API: Record<ApiDiscardReason, DiscardReason> = {
   NoResponse: 'noResponse',
   PostingClosed: 'positionClosed',
   OfferDeclined: 'declinedOffer',
-  // Sem equivalente na tela; quem descarta por duplicidade não tem interesse nela.
-  Duplicate: 'notInterested',
+  Duplicate: 'duplicate',
 };
 
 const REASON_TO_API: Record<DiscardReason, ApiDiscardReason> = {
@@ -98,6 +97,7 @@ const REASON_TO_API: Record<DiscardReason, ApiDiscardReason> = {
   noResponse: 'NoResponse',
   positionClosed: 'PostingClosed',
   declinedOffer: 'OfferDeclined',
+  duplicate: 'Duplicate',
 };
 
 const ORIGIN_FROM_API: Record<ApiOpportunity['origin'], Origin> = {

@@ -14,6 +14,7 @@ const STAGE_COLORS: Record<Stage, string> = {
   applied: 'var(--purple-light)',
   interview: 'var(--amber)',
   offer: 'var(--green)',
+  accepted: 'var(--green)',
   discarded: 'var(--red)',
 };
 
