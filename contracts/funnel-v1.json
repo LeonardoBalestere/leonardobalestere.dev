@@ -8,9 +8,7 @@
   "paths": {
     "/v1/opportunities": {
       "get": {
-        "tags": [
-          "Opportunities"
-        ],
+        "tags": ["Opportunities"],
         "summary": "Lists the tenant's opportunities, with the count per status",
         "description": "Filters combine: an opportunity matches when it is in one of the given statuses, in one of the given work modes, and contains the search text in its title, company, location or one of its terms. The counts per status apply every filter except the status filter.",
         "operationId": "ListOpportunities",
@@ -74,9 +72,7 @@
         }
       },
       "post": {
-        "tags": [
-          "Opportunities"
-        ],
+        "tags": ["Opportunities"],
         "summary": "Provisional: registers a posting, which enters the funnel as an opportunity",
         "description": "Provisional until postings are cataloged: a later release removes this operation from v1, as an exception to the API's backward compatibility, and postings are added through the catalog instead. The posting id is derived from the link, which is normalized first: among other rules it becomes https and loses its default port, its fragment and known tracking parameters, and its other query parameters are sorted by name. The id is the first 16 hexadecimal characters, in lowercase, of the SHA-1 of the normalized link encoded as UTF-8, and the opportunity keeps the normalized link, so links that normalize alike are the same posting. The rules, with examples: https://github.com/LeonardoBalestere/job-funnel/blob/main/docs/domain-model.md#link-normalization. A posting added by hand (origin Manual) has no fit assessment and enters the funnel as ToApply; one found automatically enters as New. Registering a posting the funnel already has changes nothing and answers 200 with the opportunity it already has.",
         "operationId": "RegisterPosting",
@@ -127,9 +123,7 @@
     },
     "/v1/opportunities/{id}/notes": {
       "get": {
-        "tags": [
-          "Opportunities"
-        ],
+        "tags": ["Opportunities"],
         "summary": "Reads an opportunity's notes",
         "operationId": "GetOpportunityNotes",
         "parameters": [
@@ -160,9 +154,7 @@
         }
       },
       "put": {
-        "tags": [
-          "Opportunities"
-        ],
+        "tags": ["Opportunities"],
         "summary": "Replaces an opportunity's notes",
         "description": "The notes are replaced as a whole; an empty text clears them. Editing notes does not change the status: it records no transition and does not restart the follow-up period.",
         "operationId": "ReplaceOpportunityNotes",
@@ -209,9 +201,7 @@
     },
     "/v1/opportunities/{id}/transitions": {
       "post": {
-        "tags": [
-          "Opportunities"
-        ],
+        "tags": ["Opportunities"],
         "summary": "Changes an opportunity's status, recording a transition",
         "description": "Moves the opportunity to any later status, skipping the ones in between when reality did, or discards it. Discarded requires a discard reason, and no other status takes one. Moving to an earlier status is a correction: the transitions it undoes stay in the history, marked as voided. A discarded opportunity is reopened by changing it to the status it had before the discard, which clears its discard reason. The request names the version of the opportunity the change was decided on, as the list shows it; when the opportunity changed since, nothing changes and the answer is 409. A change the funnel's rules do not allow, such as one to the current status, or one from a discarded opportunity to any status but the one it had before, answers 422. The application date is set the first time the opportunity reaches Applied or a later status, and is cleared only by a correction to a status before Applied.",
         "operationId": "ChangeOpportunityStatus",
@@ -283,9 +273,7 @@
         }
       },
       "get": {
-        "tags": [
-          "Opportunities"
-        ],
+        "tags": ["Opportunities"],
         "summary": "Lists an opportunity's transitions, in the order they happened",
         "operationId": "GetOpportunityTransitions",
         "parameters": [
@@ -320,18 +308,11 @@
   "components": {
     "schemas": {
       "Actor": {
-        "enum": [
-          "Owner",
-          "System"
-        ],
+        "enum": ["Owner", "System"],
         "description": "Who made a Transition."
       },
       "ChangeStatusRequest": {
-        "required": [
-          "status",
-          "discardReason",
-          "version"
-        ],
+        "required": ["status", "discardReason", "version"],
         "type": "object",
         "properties": {
           "status": {
@@ -357,10 +338,7 @@
             ]
           },
           "version": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": ["null", "integer"],
             "description": "The version of the opportunity the change was decided on, as the list shows it.",
             "format": "int32"
           }
@@ -382,35 +360,20 @@
         "type": "object",
         "properties": {
           "type": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "title": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "status": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": ["null", "integer"],
             "format": "int32"
           },
           "detail": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "instance": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "errors": {
             "type": "object",
@@ -424,10 +387,7 @@
         }
       },
       "OpportunityListResponse": {
-        "required": [
-          "items",
-          "countsByStatus"
-        ],
+        "required": ["items", "countsByStatus"],
         "type": "object",
         "properties": {
           "items": {
@@ -443,9 +403,7 @@
         "description": "The opportunities that match the request, and the count per status."
       },
       "OpportunityNotes": {
-        "required": [
-          "notes"
-        ],
+        "required": ["notes"],
         "type": "object",
         "properties": {
           "notes": {
@@ -455,22 +413,10 @@
         "description": "The owner's notes on an Opportunity; empty when there are none."
       },
       "OpportunitySort": {
-        "enum": [
-          "Recent",
-          "Fit",
-          null
-        ]
+        "enum": ["Recent", "Fit", null]
       },
       "OpportunityStatus": {
-        "enum": [
-          "New",
-          "ToApply",
-          "Applied",
-          "Interview",
-          "Offer",
-          "Accepted",
-          "Discarded"
-        ],
+        "enum": ["New", "ToApply", "Applied", "Interview", "Offer", "Accepted", "Discarded"],
         "description": "The stage an Opportunity is in. The order of declaration is the order of the funnel;\nOpportunityStatus.Discarded is outside it."
       },
       "OpportunitySummary": {
@@ -548,23 +494,14 @@
             "$ref": "#/components/schemas/Origin"
           },
           "fitScore": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": ["null", "integer"],
             "format": "int32"
           },
           "fitReason": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "publishedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": ["null", "string"],
             "format": "date"
           },
           "terms": {
@@ -579,10 +516,7 @@
             "format": "int32"
           },
           "appliedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": ["null", "string"],
             "format": "date-time"
           },
           "createdAt": {
@@ -602,54 +536,32 @@
         "description": "One opportunity as the list shows it: its Status and its Posting Snapshot."
       },
       "Origin": {
-        "enum": [
-          "AutomatedSearch",
-          "EmailAlert",
-          "Manual"
-        ],
+        "enum": ["AutomatedSearch", "EmailAlert", "Manual"],
         "description": "How a Job Posting entered the system."
       },
       "ProblemDetails": {
         "type": "object",
         "properties": {
           "type": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "title": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "status": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": ["null", "integer"],
             "format": "int32"
           },
           "detail": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "instance": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           }
         }
       },
       "RegisteredOpportunity": {
-        "required": [
-          "id",
-          "postingId"
-        ],
+        "required": ["id", "postingId"],
         "type": "object",
         "properties": {
           "id": {
@@ -663,13 +575,7 @@
         "description": "The Opportunity a registered posting has, and the posting's id, derived from its link."
       },
       "RegisterPostingRequest": {
-        "required": [
-          "title",
-          "company",
-          "url",
-          "workMode",
-          "origin"
-        ],
+        "required": ["title", "company", "url", "workMode", "origin"],
         "type": "object",
         "properties": {
           "title": {
@@ -684,65 +590,41 @@
             "format": "uri"
           },
           "location": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "workMode": {
             "$ref": "#/components/schemas/WorkMode"
           },
           "level": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "international": {
             "type": "boolean"
           },
           "salaryText": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "channel": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "origin": {
             "description": "Origin.Manual for a posting added by hand, which enters the funnel as\nOpportunityStatus.ToApply; any other origin enters as OpportunityStatus.New.",
             "$ref": "#/components/schemas/Origin"
           },
           "fitScore": {
-            "type": [
-              "null",
-              "integer"
-            ],
+            "type": ["null", "integer"],
             "description": "From 0 to 100; left out, with the reason, for a posting added by hand, which has no fit assessment.",
             "format": "int32"
           },
           "fitReason": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           },
           "publishedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": ["null", "string"],
             "format": "date"
           },
           "terms": {
-            "type": [
-              "null",
-              "array"
-            ],
+            "type": ["null", "array"],
             "items": {
               "type": "string"
             },
@@ -757,28 +639,17 @@
         "description": "A Job Posting to register, with the fields its Posting Snapshot copies. Optional text left out\nor null is empty. The posting's id is not among them: it is derived from the link."
       },
       "ReplaceNotesRequest": {
-        "required": [
-          "notes"
-        ],
+        "required": ["notes"],
         "type": "object",
         "properties": {
           "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": ["null", "string"]
           }
         },
         "description": "The text that replaces an opportunity's notes."
       },
       "StatusChangedOpportunity": {
-        "required": [
-          "id",
-          "status",
-          "discardReason",
-          "appliedAt",
-          "version"
-        ],
+        "required": ["id", "status", "discardReason", "appliedAt", "version"],
         "type": "object",
         "properties": {
           "id": {
@@ -799,10 +670,7 @@
             ]
           },
           "appliedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": ["null", "string"],
             "format": "date-time"
           },
           "version": {
@@ -813,15 +681,7 @@
         "description": "Where an Opportunity stands after its Status changed."
       },
       "StatusCounts": {
-        "required": [
-          "new",
-          "toApply",
-          "applied",
-          "interview",
-          "offer",
-          "accepted",
-          "discarded"
-        ],
+        "required": ["new", "toApply", "applied", "interview", "offer", "accepted", "discarded"],
         "type": "object",
         "properties": {
           "new": {
@@ -856,9 +716,7 @@
         "description": "How many opportunities are in each status."
       },
       "TransitionListResponse": {
-        "required": [
-          "items"
-        ],
+        "required": ["items"],
         "type": "object",
         "properties": {
           "items": {
@@ -871,14 +729,7 @@
         "description": "An opportunity's transitions, in the order they happened."
       },
       "TransitionView": {
-        "required": [
-          "id",
-          "fromStatus",
-          "toStatus",
-          "occurredAt",
-          "actor",
-          "voided"
-        ],
+        "required": ["id", "fromStatus", "toStatus", "occurredAt", "actor", "voided"],
         "type": "object",
         "properties": {
           "id": {
@@ -917,11 +768,7 @@
         "description": "One Transition of an Opportunity, as its history shows it."
       },
       "WorkMode": {
-        "enum": [
-          "Remote",
-          "Hybrid",
-          "OnSite"
-        ]
+        "enum": ["Remote", "Hybrid", "OnSite"]
       }
     }
   },

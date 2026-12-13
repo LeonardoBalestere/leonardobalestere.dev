@@ -2,6 +2,7 @@ import { InjectionToken, inject } from '@angular/core';
 import { DashboardSummary, DiscardReason, Job, Origin, Stage } from '../funnel.models';
 import { createSampleJobs, createSampleSummary } from './sample-data';
 import { FunnelSession } from './funnel-session';
+import { components } from './funnel-api.contract';
 
 /** Contrato com o backend do funil. A tela é a mesma para o dono e para a demonstração. */
 export interface FunnelApi {
@@ -40,34 +41,12 @@ export class DemoFunnelApi implements FunnelApi {
   }
 }
 
-// Os enums da API (/v1) chegam como os nomes do C#, em PascalCase.
-type ApiStatus = 'New' | 'ToApply' | 'Applied' | 'Interview' | 'Offer' | 'Accepted' | 'Discarded';
-type ApiDiscardReason =
-  | 'NotInterested'
-  | 'RejectedByCompany'
-  | 'NoResponse'
-  | 'PostingClosed'
-  | 'OfferDeclined'
-  | 'Duplicate';
-
-interface ApiOpportunity {
-  id: string;
-  status: ApiStatus;
-  discardReason?: ApiDiscardReason | null;
-  title: string;
-  company: string;
-  url: string;
-  location: string;
-  channel: string;
-  origin: 'AutomatedSearch' | 'EmailAlert' | 'Manual';
-  fitScore?: number | null;
-  fitReason?: string | null;
-  terms: string[];
-  appliedAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-  version: number;
-}
+// Os formatos da API (/v1) vêm do contrato copiado em contracts/ (`npm run funnel:contract`):
+// uma mudança que quebre o contrato quebra o build, não o navegador.
+type Schemas = components['schemas'];
+type ApiOpportunity = Schemas['OpportunitySummary'];
+type ApiStatus = Schemas['OpportunityStatus'];
+type ApiDiscardReason = NonNullable<Schemas['DiscardReason']>;
 
 const STATUS_TO_STAGE: Record<ApiStatus, Stage> = {
   New: 'new',
@@ -107,7 +86,7 @@ const REASON_TO_API: Record<DiscardReason, ApiDiscardReason> = {
   duplicate: 'Duplicate',
 };
 
-const ORIGIN_FROM_API: Record<ApiOpportunity['origin'], Origin> = {
+const ORIGIN_FROM_API: Record<Schemas['Origin'], Origin> = {
   AutomatedSearch: 'automatedSearch',
   EmailAlert: 'emailAlert',
   Manual: 'manual',
@@ -125,7 +104,7 @@ export class HttpFunnelApi implements FunnelApi {
 
   /** Só a lista: as notas de cada Opportunity são lidas quando o dono a abre. */
   async getJobs(): Promise<Job[]> {
-    const list = await this.request<{ items: ApiOpportunity[] }>('GET', '/v1/opportunities');
+    const list = await this.request<Schemas['OpportunityListResponse']>('GET', '/v1/opportunities');
     return list.items.map((item) => {
       this.versions.set(item.id, item.version);
       return toJob(item);
@@ -133,7 +112,10 @@ export class HttpFunnelApi implements FunnelApi {
   }
 
   async getNotes(id: string): Promise<string> {
-    const body = await this.request<{ notes: string }>('GET', `/v1/opportunities/${id}/notes`);
+    const body = await this.request<Schemas['OpportunityNotes']>(
+      'GET',
+      `/v1/opportunities/${id}/notes`,
+    );
     return body.notes;
   }
 
@@ -143,20 +125,22 @@ export class HttpFunnelApi implements FunnelApi {
   }
 
   async moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<void> {
-    const changed = await this.request<{ version: number }>(
+    const change: Schemas['ChangeStatusRequest'] = {
+      status: STAGE_TO_STATUS[stage],
+      discardReason: reason ? REASON_TO_API[reason] : null,
+      version: this.versions.get(id) ?? null,
+    };
+    const changed = await this.request<Schemas['StatusChangedOpportunity']>(
       'POST',
       `/v1/opportunities/${id}/transitions`,
-      {
-        status: STAGE_TO_STATUS[stage],
-        discardReason: reason ? REASON_TO_API[reason] : null,
-        version: this.versions.get(id),
-      },
+      change,
     );
     this.versions.set(id, changed.version);
   }
 
   async saveNotes(id: string, notes: string): Promise<void> {
-    await this.request('PUT', `/v1/opportunities/${id}/notes`, { notes });
+    const body: Schemas['ReplaceNotesRequest'] = { notes };
+    await this.request('PUT', `/v1/opportunities/${id}/notes`, body);
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
