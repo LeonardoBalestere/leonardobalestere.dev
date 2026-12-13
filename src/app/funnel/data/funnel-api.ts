@@ -7,6 +7,7 @@ import {
   Origin,
   Registration,
   Stage,
+  Transition,
   WorkMode,
 } from '../funnel.models';
 import { createSampleSummary } from './sample-data';
@@ -35,6 +36,8 @@ export class FunnelApiError extends Error {
 export interface FunnelApi {
   getJobs(): Promise<Job[]>;
   getNotes(id: string): Promise<string>;
+  /** As Transitions da Opportunity, da mais antiga à mais nova. */
+  getTransitions(id: string): Promise<Transition[]>;
   getSummary(): Promise<DashboardSummary>;
   /** Responde onde a Opportunity ficou; recusas chegam como FunnelApiError. */
   moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob>;
@@ -129,6 +132,24 @@ export class HttpFunnelApi implements FunnelApi {
       `/v1/opportunities/${id}/notes`,
     );
     return body.notes;
+  }
+
+  async getTransitions(id: string): Promise<Transition[]> {
+    const list = await this.request<Schemas['TransitionListResponse']>(
+      'GET',
+      `/v1/opportunities/${id}/transitions`,
+    );
+    return list.items
+      .map((item) => ({
+        id: item.id,
+        from: STATUS_TO_STAGE[item.fromStatus],
+        to: STATUS_TO_STAGE[item.toStatus],
+        at: item.occurredAt,
+        actor: item.actor === 'Owner' ? ('owner' as const) : ('system' as const),
+        discardReason: item.discardReason ? REASON_FROM_API[item.discardReason] : undefined,
+        voided: item.voided,
+      }))
+      .sort((a, b) => a.at.localeCompare(b.at));
   }
 
   /** O serviço Painel ainda não existe; até lá o painel mostra os números de exemplo. */
@@ -259,6 +280,7 @@ function toJob(item: ApiOpportunity): Job {
     requiredTerms: item.terms,
     niceToHaveTerms: [],
     stage,
+    createdAt: item.createdAt,
     history,
     discardReason: item.discardReason ? REASON_FROM_API[item.discardReason] : undefined,
     appliedAt: item.appliedAt ?? undefined,

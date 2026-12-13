@@ -230,4 +230,53 @@ describe('HttpFunnelApi', () => {
       });
     });
   });
+
+  it('reads the Transitions oldest first, with Statuses, Actor, reason and voided', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        items: [
+          {
+            id: 't2',
+            fromStatus: 'Applied',
+            toStatus: 'Discarded',
+            discardReason: 'NoResponse',
+            occurredAt: '2026-12-05T10:00:00Z',
+            actor: 'System',
+            voided: true,
+          },
+          {
+            id: 't1',
+            fromStatus: 'ToApply',
+            toStatus: 'Applied',
+            discardReason: null,
+            occurredAt: '2026-12-02T10:00:00Z',
+            actor: 'Owner',
+            voided: false,
+          },
+        ],
+      }),
+    );
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    expect(await api.getTransitions(opportunity.id)).toEqual([
+      {
+        id: 't1',
+        from: 'toApply',
+        to: 'applied',
+        at: '2026-12-02T10:00:00Z',
+        actor: 'owner',
+        discardReason: undefined,
+        voided: false,
+      },
+      {
+        id: 't2',
+        from: 'applied',
+        to: 'discarded',
+        at: '2026-12-05T10:00:00Z',
+        actor: 'system',
+        discardReason: 'noResponse',
+        voided: true,
+      },
+    ]);
+  });
 });

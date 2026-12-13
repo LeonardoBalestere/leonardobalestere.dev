@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { JobDrawer } from './job-drawer';
-import { NotesState } from '../data/funnel-store';
+import { HistoryState, NotesState } from '../data/funnel-store';
 import { aJob } from '../data/funnel-testing';
 
 describe('JobDrawer notes', () => {
@@ -11,10 +11,16 @@ describe('JobDrawer notes', () => {
     };
   });
 
-  function render(notes: NotesState, readOnly = false) {
+  function render(
+    notes: NotesState,
+    readOnly = false,
+    history: HistoryState = { status: 'loaded', transitions: [] },
+    job = aJob(),
+  ) {
     const fixture = TestBed.createComponent(JobDrawer);
+    fixture.componentRef.setInput('history', history);
     fixture.componentRef.setInput('readOnly', readOnly);
-    fixture.componentRef.setInput('job', aJob());
+    fixture.componentRef.setInput('job', job);
     fixture.componentRef.setInput('notes', notes);
     fixture.detectChanges();
     return { fixture, root: fixture.nativeElement as HTMLElement };
@@ -65,5 +71,70 @@ describe('JobDrawer notes', () => {
 
     expect(root.querySelector('select')!.disabled).toBe(true);
     expect(root.querySelector('textarea')!.readOnly).toBe(true);
+  });
+
+  const steps = (root: HTMLElement) =>
+    [...root.querySelectorAll('.timeline li')].map((li) =>
+      li.textContent!.replace(/\s+/g, ' ').trim(),
+    );
+
+  it('starts the history at the entry, To apply for a manual Opportunity, then the Transitions', () => {
+    const { root } = render(
+      { status: 'loading' },
+      false,
+      {
+        status: 'loaded',
+        transitions: [
+          {
+            id: 't1',
+            from: 'toApply',
+            to: 'applied',
+            at: '2026-12-02T10:00:00Z',
+            actor: 'owner',
+            voided: true,
+          },
+          {
+            id: 't2',
+            from: 'applied',
+            to: 'discarded',
+            at: '2026-12-03T10:00:00Z',
+            actor: 'system',
+            discardReason: 'duplicate',
+            voided: false,
+          },
+        ],
+      },
+      aJob({ origin: 'manual' }),
+    );
+
+    const [entry, first, second] = steps(root);
+    expect(entry).toContain('Entrou no funil em Vou aplicar');
+    expect(first).toContain('Vou aplicar → Aplicada');
+    expect(first).toContain('anulada por correção');
+    expect(first).toContain('você');
+    expect(root.querySelectorAll('.timeline li')[1].classList).toContain('voided');
+    expect(second).toContain('Aplicada → Descartada · Duplicada');
+    expect(second).toContain('sistema');
+  });
+
+  it('starts an automated Opportunity in New', () => {
+    const { root } = render(
+      { status: 'loading' },
+      false,
+      undefined,
+      aJob({ origin: 'automatedSearch' }),
+    );
+    expect(steps(root)[0]).toContain('Entrou no funil em Nova');
+  });
+
+  it('shows an error with a retry, not an empty history, when the read fails', () => {
+    const { fixture, root } = render({ status: 'loading' }, false, { status: 'failed' });
+    const retried = vi.fn();
+    fixture.componentInstance.retryHistory.subscribe(retried);
+
+    const alert = root.querySelector('[role=alert]')!;
+    expect(alert.textContent).toContain('Não foi possível ler o histórico');
+    (alert.querySelector('button') as HTMLButtonElement).click();
+    expect(retried).toHaveBeenCalled();
   });
 });

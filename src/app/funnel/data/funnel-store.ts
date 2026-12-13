@@ -6,6 +6,7 @@ import {
   NewPosting,
   Registration,
   Stage,
+  Transition,
 } from '../funnel.models';
 import { FUNNEL_API, FunnelApiError, MovedJob } from './funnel-api';
 import { FunnelSession } from './funnel-session';
@@ -16,6 +17,10 @@ export type NotesState =
   /** `unsaved`: o texto é o que o dono digitou e a API não aceitou. */
   | { status: 'loaded'; text: string; unsaved?: boolean }
   | { status: 'failed' };
+
+/** O histórico de Transitions de uma Opportunity, lido quando ela é aberta. */
+export type HistoryState =
+  { status: 'loading' } | { status: 'loaded'; transitions: Transition[] } | { status: 'failed' };
 
 /** Como terminou uma mudança de Status. */
 export type MoveOutcome =
@@ -53,6 +58,8 @@ export class FunnelStore {
   readonly summary = signal<DashboardSummary | null>(null);
   /** Notas por Opportunity; ausente enquanto ninguém a abriu. */
   readonly notes = signal<Readonly<Record<string, NotesState>>>({});
+  /** Histórico por Opportunity; ausente enquanto ninguém a abriu. */
+  readonly histories = signal<Readonly<Record<string, HistoryState>>>({});
   /** Destaca no kanban as vagas aplicadas sem retorno. */
   readonly highlightLate = signal(false);
 
@@ -113,6 +120,7 @@ export class FunnelStore {
       const moved = await this.api.moveJob(id, stage, reason);
       const current = this.jobs().find((job) => job.id === id);
       if (current) this.replace(withAnswer(current, moved));
+      if (this.histories()[id]) void this.openHistory(id, { refresh: true });
       return { kind: 'moved' };
     } catch (error) {
       const status = error instanceof FunnelApiError ? error.status : 0;
@@ -137,6 +145,22 @@ export class FunnelStore {
 
   private replace(changed: Job): void {
     this.jobs.update((jobs) => jobs.map((job) => (job.id === changed.id ? changed : job)));
+  }
+
+  /** Lê o histórico ao abrir a Opportunity, e de novo depois de uma mudança de Status. */
+  async openHistory(id: string, options = { refresh: false }): Promise<void> {
+    const current = this.histories()[id]?.status;
+    if (!options.refresh && (current === 'loading' || current === 'loaded')) return;
+    if (current !== 'loaded') this.setHistory(id, { status: 'loading' });
+    try {
+      this.setHistory(id, { status: 'loaded', transitions: await this.api.getTransitions(id) });
+    } catch {
+      this.setHistory(id, { status: 'failed' });
+    }
+  }
+
+  private setHistory(id: string, state: HistoryState): void {
+    this.histories.update((histories) => ({ ...histories, [id]: state }));
   }
 
   /** Lê as notas ao abrir a Opportunity; uma leitura que falhou pode ser tentada de novo. */
