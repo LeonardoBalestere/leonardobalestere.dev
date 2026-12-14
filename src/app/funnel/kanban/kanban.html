@@ -72,6 +72,8 @@
   <app-job-drawer
     [job]="job"
     [readOnly]="store.readOnly"
+    [history]="store.histories()[job.id] ?? { status: 'loading' }"
+    (retryHistory)="store.openHistory(job.id)"
     [notes]="store.notes()[job.id] ?? { status: 'loading' }"
     (retryNotes)="store.openNotes(job.id)"
     (closed)="selectedId.set(null)"

@@ -58,6 +58,19 @@ export interface StageTransition {
   at: string;
 }
 
+/** Uma Transition como a API a guarda: de onde, para onde, quando, por quem e se foi anulada. */
+export interface Transition {
+  id: string;
+  from: Stage;
+  to: Stage;
+  /** ISO 8601 */
+  at: string;
+  actor: 'owner' | 'system';
+  discardReason?: DiscardReason;
+  /** Uma Correction posterior desfez esta Transition. */
+  voided: boolean;
+}
+
 export interface Job {
   id: string;
   title: string;
@@ -73,6 +86,8 @@ export interface Job {
   requiredTerms: string[];
   niceToHaveTerms: string[];
   stage: Stage;
+  /** ISO 8601; quando a Opportunity entrou no funil. */
+  createdAt: string;
   /** Transições em ordem cronológica; a última é o status atual. */
   history: StageTransition[];
   discardReason?: DiscardReason;

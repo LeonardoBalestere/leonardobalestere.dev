@@ -166,6 +166,7 @@ export class Kanban implements OnDestroy {
   protected open(job: Job): void {
     this.selectedId.set(job.id);
     void this.store.openNotes(job.id);
+    void this.store.openHistory(job.id);
   }
 
   protected async saveNotes(job: Job, notes: string): Promise<void> {

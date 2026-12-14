@@ -20,6 +20,7 @@ export function aJob(overrides: Partial<Job> & { daysAgo?: number } = {}): Job {
     requiredTerms: ['C#'],
     niceToHaveTerms: [],
     stage,
+    createdAt: at,
     history: [{ stage, at }],
     ...rest,
   };
@@ -33,6 +34,7 @@ export function fakeFunnelApi(
   return {
     getJobs: async () => jobs.map((job) => ({ ...job })),
     getNotes: async () => '',
+    getTransitions: async () => [],
     getSummary: async () => createSampleSummary(),
     moveJob: async (_id, stage, discardReason) => ({ stage, discardReason }),
     saveNotes: async () => undefined,

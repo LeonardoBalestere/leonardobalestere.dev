@@ -10,7 +10,7 @@ import {
 import { Job, STAGES, Stage } from '../funnel.models';
 import { injectFunnelText } from '../funnel.i18n';
 import { fitLevel } from './job-card';
-import { NotesState } from '../data/funnel-store';
+import { HistoryState, NotesState } from '../data/funnel-store';
 
 /** Painel lateral com detalhes, histórico e notas da vaga. */
 @Component({
@@ -72,17 +72,38 @@ import { NotesState } from '../data/funnel-store';
 
       <div>
         <span class="mono-kicker">{{ t().job.history }}</span>
-        <ol class="timeline">
-          @for (step of history(); track step.at) {
-            <li [class.discarded]="step.stage === 'discarded'">
-              {{ t().stages[step.stage] }}
-              @if (step.stage === 'discarded' && job().discardReason; as reason) {
-                · {{ t().reasons[reason] }}
+        <ol class="timeline" [attr.aria-busy]="history().status === 'loading'">
+          <li>
+            {{ t().job.entered(t().stages[entryStage()]) }}
+            <small>{{ format(job().createdAt) }}</small>
+          </li>
+          @if (history(); as state) {
+            @if (state.status === 'loaded') {
+              @for (step of state.transitions; track step.id) {
+                <li [class.discarded]="step.to === 'discarded'" [class.voided]="step.voided">
+                  {{ t().stages[step.from] }} → {{ t().stages[step.to] }}
+                  @if (step.discardReason; as reason) {
+                    · {{ t().reasons[reason] }}
+                  }
+                  @if (step.voided) {
+                    <span class="voided-tag">{{ t().job.voided }}</span>
+                  }
+                  <small>{{ format(step.at) }} · {{ t().job.actors[step.actor] }}</small>
+                </li>
               }
-              <small>{{ step.date }}</small>
-            </li>
+            }
           }
         </ol>
+        @if (history().status === 'loading') {
+          <p class="history-note">{{ t().job.historyLoading }}</p>
+        } @else if (history().status === 'failed') {
+          <p class="notes-failed" role="alert">
+            {{ t().job.historyFailed }}
+            <button type="button" class="btn btn-ghost btn-sm" (click)="retryHistory.emit()">
+              {{ t().job.notesRetry }}
+            </button>
+          </p>
+        }
       </div>
 
       <label class="notes">
@@ -261,6 +282,22 @@ import { NotesState } from '../data/funnel-store';
       font-size: 10.5px;
       color: var(--text-faint);
     }
+    .timeline .voided {
+      text-decoration: line-through;
+      color: var(--text-faint);
+    }
+    .voided-tag {
+      margin-left: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .history-note {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--text-faint);
+    }
     .notes-failed {
       display: flex;
       flex-wrap: wrap;
@@ -280,6 +317,8 @@ import { NotesState } from '../data/funnel-store';
 export class JobDrawer {
   readonly job = input.required<Job>();
   readonly notes = input.required<NotesState>();
+  readonly history = input.required<HistoryState>();
+  readonly retryHistory = output<void>();
   /** Demonstração: sem mudar o status nem editar as notas. */
   readonly readOnly = input(false);
   readonly closed = output<void>();
@@ -300,15 +339,24 @@ export class JobDrawer {
   protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  protected readonly history = computed(() => {
-    const format = new Intl.DateTimeFormat(this.t().locale, {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    return this.job().history.map((step) => ({ ...step, date: format.format(new Date(step.at)) }));
-  });
+  /** Uma vaga adicionada à mão entra em To apply; as demais, em New. */
+  protected readonly entryStage = computed<Stage>(() =>
+    this.job().origin === 'manual' ? 'toApply' : 'new',
+  );
+
+  private readonly dateFormat = computed(
+    () =>
+      new Intl.DateTimeFormat(this.t().locale, {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  );
+
+  protected format(iso: string): string {
+    return this.dateFormat().format(new Date(iso));
+  }
 
   constructor() {
     afterNextRender(() => this.dialog().nativeElement.showModal());

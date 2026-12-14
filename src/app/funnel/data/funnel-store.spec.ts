@@ -168,6 +168,7 @@ describe('FunnelStore Status changes', () => {
     requiredTerms: [],
     niceToHaveTerms: [],
     stage: 'toApply',
+    createdAt: '2026-12-01T10:00:00Z',
     history: [
       { stage: 'new', at: '2026-12-01T10:00:00Z' },
       { stage: 'toApply', at: '2026-12-02T10:00:00Z' },
@@ -284,5 +285,44 @@ describe('FunnelStore registration', () => {
 
     expect(result).toEqual({ kind: 'created', id: 'x' });
     expect(getJobs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('FunnelStore history', () => {
+  const transition = {
+    id: 't1',
+    from: 'toApply' as const,
+    to: 'applied' as const,
+    at: '2026-12-02T10:00:00Z',
+    actor: 'owner' as const,
+    voided: false,
+  };
+
+  it('reads the history on open, and again after a Status change', async () => {
+    const getTransitions = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([transition]);
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: fakeFunnelApi([aJob({ stage: 'toApply' })], { getTransitions }),
+    });
+    const store = TestBed.inject(FunnelStore);
+    await store.load();
+
+    await store.openHistory('1');
+    expect(store.histories()['1']).toEqual({ status: 'loaded', transitions: [] });
+
+    await store.move('1', 'applied');
+    await vi.waitFor(() =>
+      expect(store.histories()['1']).toEqual({ status: 'loaded', transitions: [transition] }),
+    );
+  });
+
+  it('marks a failed history read instead of an empty history', async () => {
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: fakeFunnelApi([aJob()], { getTransitions: () => Promise.reject(new Error('x')) }),
+    });
+    const store = TestBed.inject(FunnelStore);
+
+    await store.openHistory('1');
+
+    expect(store.histories()['1']).toEqual({ status: 'failed' });
   });
 });
