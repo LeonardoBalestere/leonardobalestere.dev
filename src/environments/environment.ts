@@ -1,11 +1,11 @@
 import { FunnelEnvironment } from './environment.model';
 
 /**
- * Produção. Enquanto `apiUrl` for nulo, o funil só mostra a demonstração com dados de exemplo.
- * Preencha com os valores de `terraform output sign_in` do job-funnel para ligar o login real.
+ * Produção: a API pública do job-funnel (`terraform output api_hostname` em infra/base). Sem
+ * login, ela responde com o Tenant de demonstração; o login do dono vem com o #23.
  */
 export const environment: FunnelEnvironment = {
   name: 'production',
-  apiUrl: null,
+  apiUrl: 'https://api.jobfunnel.leonardobalestere.dev',
   auth: { kind: 'none' },
 };
