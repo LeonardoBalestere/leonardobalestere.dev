@@ -179,4 +179,34 @@ describe('JobDrawer notes', () => {
     const { root } = render({ status: 'loading' }, false, undefined, aJob({ fit: null }));
     expect(root.querySelector('.fit')!.textContent!.trim()).toBe('sem avaliação de fit');
   });
+
+  it('offers to reopen a discarded Opportunity in the Status it had before, and nothing else', () => {
+    const { fixture, root } = render(
+      { status: 'loading' },
+      false,
+      {
+        status: 'loaded',
+        transitions: [
+          {
+            id: 't1',
+            from: 'interview',
+            to: 'discarded',
+            at: '2026-12-03T10:00:00Z',
+            actor: 'owner',
+            discardReason: 'companyRejected',
+            voided: false,
+          },
+        ],
+      },
+      aJob({ stage: 'discarded', discardReason: 'companyRejected' }),
+    );
+    const reopened = vi.fn();
+    fixture.componentInstance.reopen.subscribe(reopened);
+    const button = root.querySelector('button.reopen') as HTMLButtonElement;
+
+    expect(button.textContent!.trim()).toBe('Reabrir em Entrevista');
+    expect(root.querySelector('select')!.disabled).toBe(true);
+    button.click();
+    expect(reopened).toHaveBeenCalledWith('interview');
+  });
 });

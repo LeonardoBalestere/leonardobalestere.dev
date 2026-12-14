@@ -4,6 +4,7 @@ import { Kanban } from './kanban';
 import { FUNNEL_API, FunnelApi } from '../data/funnel-api';
 import { FunnelStore } from '../data/funnel-store';
 import { aJob, fakeFunnelApi } from '../data/funnel-testing';
+import { Stage } from '../funnel.models';
 
 describe('Kanban', () => {
   afterEach(() => sessionStorage.clear());
@@ -145,6 +146,111 @@ describe('Kanban', () => {
 
       const titles = [...root.querySelectorAll('app-job-card h4')].map((h) => h.textContent);
       expect(titles).toEqual(['Segunda', 'Primeira']);
+    });
+  });
+
+  describe('Corrections and reopening', () => {
+    beforeAll(() => {
+      HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+        this.open = true;
+      };
+      HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+        this.open = false;
+        this.dispatchEvent(new Event('close'));
+      };
+    });
+
+    async function renderOwner(job = aJob({ stage: 'applied' })) {
+      sessionStorage.setItem(
+        'funnel.accessToken',
+        JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }),
+      );
+      const moveJob = vi.fn(async (_id: string, stage: Stage) => ({ stage }));
+      const transitions = [
+        {
+          id: 't1',
+          from: 'interview' as const,
+          to: 'discarded' as const,
+          at: '2026-12-03T10:00:00Z',
+          actor: 'owner' as const,
+          voided: false,
+        },
+      ];
+      TestBed.configureTestingModule({
+        imports: [Kanban],
+        providers: [
+          provideRouter([]),
+          {
+            provide: FUNNEL_API,
+            useValue: fakeFunnelApi([job], { moveJob, getTransitions: async () => transitions }),
+          },
+        ],
+      });
+      await TestBed.inject(FunnelStore).load();
+      const fixture = TestBed.createComponent(Kanban);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('app-job-card article') as HTMLElement).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return { fixture, root, moveJob };
+    }
+
+    function chooseStatus(root: HTMLElement, stage: Stage) {
+      const select = root.querySelector('app-job-drawer select') as HTMLSelectElement;
+      select.value = stage;
+      select.dispatchEvent(new Event('change'));
+    }
+
+    it('asks before a Correction, and cancelling changes nothing', async () => {
+      const { fixture, root, moveJob } = await renderOwner();
+
+      chooseStatus(root, 'toApply');
+      fixture.detectChanges();
+      const dialog = root.querySelector('app-correction-dialog')!;
+      expect(dialog.textContent).toContain('correção');
+      expect(moveJob).not.toHaveBeenCalled();
+
+      (dialog.querySelector('button[type=button]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('app-correction-dialog')).toBeNull();
+      expect(moveJob).not.toHaveBeenCalled();
+    });
+
+    it('sends the Correction once confirmed', async () => {
+      const { fixture, root, moveJob } = await renderOwner();
+
+      chooseStatus(root, 'toApply');
+      fixture.detectChanges();
+      root.querySelector('app-correction-dialog form')!.dispatchEvent(new Event('submit'));
+
+      expect(moveJob).toHaveBeenCalledWith('1', 'toApply', undefined);
+    });
+
+    it('moves forward without asking', async () => {
+      const { root, moveJob } = await renderOwner();
+
+      chooseStatus(root, 'interview');
+
+      expect(moveJob).toHaveBeenCalledWith('1', 'interview', undefined);
+    });
+
+    it('reopens a discarded card in its earlier Status, and refuses other targets', async () => {
+      const { fixture, root, moveJob } = await renderOwner(
+        aJob({ stage: 'discarded', discardReason: 'noResponse' }),
+      );
+      expect(root.querySelector('app-job-card')!.getAttribute('draggable')).toBe('false');
+
+      chooseStatus(root, 'new');
+      expect(moveJob).not.toHaveBeenCalled();
+
+      (root.querySelector('button.reopen') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(moveJob).toHaveBeenCalledWith('1', 'interview', undefined);
+      const card = TestBed.inject(FunnelStore).jobs()[0];
+      expect(card.stage).toBe('interview');
+      expect(card.discardReason).toBeUndefined();
     });
   });
 });
