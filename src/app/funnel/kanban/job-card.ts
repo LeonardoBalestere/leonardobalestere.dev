@@ -24,7 +24,11 @@ export function fitLevel(fit: number): 'high' | 'mid' | 'low' {
           <h4>{{ job().title }}</h4>
           <span class="company">{{ job().company }}</span>
         </div>
-        <span class="fit" [class]="fitClass()">{{ job().fit }}</span>
+        @if (job().fit !== null) {
+          <span class="fit" [class]="fitClass()">{{ job().fit }}</span>
+        } @else {
+          <span class="fit none">{{ t().job.noFit }}</span>
+        }
       </div>
       <div class="tags">
         @for (term of terms(); track term) {
@@ -96,6 +100,11 @@ export function fitLevel(fit: number): 'high' | 'mid' | 'low' {
       font-size: 11px;
       font-weight: 700;
     }
+    .none {
+      color: var(--text-faint);
+      border: 1px dashed var(--border);
+      font-weight: 500;
+    }
     .high {
       color: var(--green);
       background: color-mix(in srgb, var(--green) 12%, transparent);
@@ -155,10 +164,8 @@ export class JobCard {
 
   protected readonly t = injectFunnelText();
   protected readonly days = computed(() => daysInStage(this.job()));
-  protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit));
-  protected readonly terms = computed(() =>
-    [...this.job().requiredTerms, ...this.job().niceToHaveTerms].slice(0, 3),
-  );
+  protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit ?? 0));
+  protected readonly terms = computed(() => this.job().terms.slice(0, 3));
 
   protected readonly interview = computed(() => {
     const next = this.job().nextInterview;

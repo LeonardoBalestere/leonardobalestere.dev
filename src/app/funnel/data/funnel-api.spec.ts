@@ -11,6 +11,11 @@ describe('HttpFunnelApi', () => {
     location: 'Remoto',
     channel: 'LinkedIn',
     origin: 'Manual',
+    workMode: 'Hybrid',
+    level: 'Pleno',
+    international: true,
+    salaryText: 'R$ 12 mil',
+    publishedAt: '2026-11-30',
     fitScore: null,
     fitReason: null,
     terms: ['C#'],
@@ -278,5 +283,21 @@ describe('HttpFunnelApi', () => {
         voided: true,
       },
     ]);
+  });
+
+  it('reads the Posting Snapshot, and no fit score as no assessment rather than 0', async () => {
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    const [job] = await api.getJobs();
+
+    expect(job).toMatchObject({
+      fit: null,
+      terms: ['C#'],
+      workMode: 'hybrid',
+      level: 'Pleno',
+      international: true,
+      salaryText: 'R$ 12 mil',
+      publishedAt: '2026-11-30',
+    });
   });
 });

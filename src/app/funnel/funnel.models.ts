@@ -77,14 +77,20 @@ export interface Job {
   company: string;
   location: string;
   url: string;
-  /** Nota de 0 a 100 dada pela rotina do Claude. */
-  fit: number;
+  /** Nota de 0 a 100 dada pela rotina do Claude; nula sem avaliação (vaga adicionada à mão). */
+  fit: number | null;
   fitReason: string;
   /** Onde a vaga foi encontrada (LinkedIn, Gupy, indicação...). */
   channel: string;
   origin: Origin;
-  requiredTerms: string[];
-  niceToHaveTerms: string[];
+  /** Nomes canônicos dos termos da vaga, sem classificação. */
+  terms: string[];
+  workMode: WorkMode;
+  level: string;
+  international: boolean;
+  salaryText: string;
+  /** AAAA-MM-DD */
+  publishedAt?: string;
   stage: Stage;
   /** ISO 8601; quando a Opportunity entrou no funil. */
   createdAt: string;

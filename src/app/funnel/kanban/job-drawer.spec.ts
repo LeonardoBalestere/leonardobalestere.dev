@@ -137,4 +137,46 @@ describe('JobDrawer notes', () => {
     (alert.querySelector('button') as HTMLButtonElement).click();
     expect(retried).toHaveBeenCalled();
   });
+
+  const details = (root: HTMLElement) =>
+    Object.fromEntries(
+      [...root.querySelectorAll('dt')].map((dt) => [
+        dt.textContent!.trim(),
+        dt.nextElementSibling!.textContent!.trim(),
+      ]),
+    );
+
+  it('shows the Posting Snapshot fields that are present and the terms as one list', () => {
+    const { root } = render({ status: 'loading' }, false, undefined, {
+      ...aJob({ terms: ['C#', 'SQL'] }),
+      workMode: 'onSite',
+      level: 'Sênior',
+      international: true,
+      salaryText: 'R$ 15 mil',
+      publishedAt: '2026-11-30',
+      appliedAt: '2026-12-02T10:00:00Z',
+    });
+
+    expect(details(root)).toMatchObject({
+      'Modo de trabalho': 'Presencial',
+      Nível: 'Sênior',
+      Internacional: 'Sim',
+      Salário: 'R$ 15 mil',
+      Termos: 'C#, SQL',
+    });
+    expect(details(root)['Publicada em']).toContain('2026');
+    expect(details(root)['Aplicada em']).toContain('2026');
+    expect(root.textContent).not.toContain('Obrigatórios');
+  });
+
+  it('leaves out absent fields', () => {
+    const { root } = render({ status: 'loading' });
+    expect(Object.keys(details(root))).not.toContain('Salário');
+    expect(Object.keys(details(root))).not.toContain('Internacional');
+  });
+
+  it('says "no fit assessment" for an Opportunity without a fit score, never 0', () => {
+    const { root } = render({ status: 'loading' }, false, undefined, aJob({ fit: null }));
+    expect(root.querySelector('.fit')!.textContent!.trim()).toBe('sem avaliação de fit');
+  });
 });

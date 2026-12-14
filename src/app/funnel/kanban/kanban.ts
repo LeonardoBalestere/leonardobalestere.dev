@@ -55,10 +55,10 @@ export class Kanban implements OnDestroy {
       .jobs()
       .filter(
         (job) =>
-          job.fit >= minFit &&
+          (job.fit === null || job.fit >= minFit) &&
           (!channel || job.channel === channel) &&
           (!query ||
-            [job.title, job.company, ...job.requiredTerms, ...job.niceToHaveTerms].some((text) =>
+            [job.title, job.company, ...job.terms].some((text) =>
               text.toLowerCase().includes(query),
             )),
       );
@@ -69,7 +69,7 @@ export class Kanban implements OnDestroy {
     const byDate = (job: Job) => job.history[job.history.length - 1].at;
     const compare =
       this.sort() === 'fit'
-        ? (a: Job, b: Job) => b.fit - a.fit
+        ? (a: Job, b: Job) => (b.fit ?? -1) - (a.fit ?? -1)
         : (a: Job, b: Job) => byDate(b).localeCompare(byDate(a));
     return STAGES.map((stage) => ({
       stage,
