@@ -139,7 +139,7 @@ export class Kanban implements OnDestroy {
   }
 
   protected onDragStart(event: DragEvent, job: Job): void {
-    if (this.store.readOnly) return;
+    if (this.store.readOnly()) return;
     this.draggedId = job.id;
     event.dataTransfer?.setData('text/plain', String(job.id));
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
@@ -166,7 +166,7 @@ export class Kanban implements OnDestroy {
 
   /** Descartar abre o diálogo de motivo; as demais etapas mudam direto. */
   protected requestMove(job: Job, stage: Stage): void {
-    if (this.store.readOnly || job.stage === stage) return;
+    if (this.store.readOnly() || job.stage === stage) return;
     if (stage === 'discarded') {
       this.pendingDiscard.set(job);
       return;
@@ -203,6 +203,8 @@ export class Kanban implements OnDestroy {
         return this.showToast(text.changedElsewhere(job.company));
       case 'refused':
         return this.showToast(text.refused(job.company, outcome.reason));
+      case 'sessionEnded':
+        return this.showToast(this.t().workspace.sessionEnded);
       case 'failed':
         return this.showToast(text.moveFailed(job.company));
     }

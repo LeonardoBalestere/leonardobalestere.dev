@@ -3,7 +3,7 @@
   <span class="aside">{{ t().kanban.hint }}</span>
 </h2>
 
-@if (store.readOnly) {
+@if (store.demo) {
   <p class="read-only" role="note">{{ t().kanban.readOnly }}</p>
 }
 
@@ -70,7 +70,7 @@
       <div class="cards">
         @for (job of column.jobs; track job.id) {
           <app-job-card
-            [attr.draggable]="!store.readOnly"
+            [attr.draggable]="!store.readOnly()"
             [job]="job"
             [late]="store.isLate(job)"
             [highlight]="store.highlightLate()"
@@ -89,7 +89,7 @@
 @if (selected(); as job) {
   <app-job-drawer
     [job]="job"
-    [readOnly]="store.readOnly"
+    [readOnly]="store.readOnly()"
     [history]="store.histories()[job.id] ?? { status: 'loading' }"
     (retryHistory)="store.openHistory(job.id)"
     [notes]="store.notes()[job.id] ?? { status: 'loading' }"

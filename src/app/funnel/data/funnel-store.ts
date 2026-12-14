@@ -9,7 +9,7 @@ import {
   Stage,
   Transition,
 } from '../funnel.models';
-import { FUNNEL_API, FunnelApiError, MovedJob } from './funnel-api';
+import { FUNNEL_API, FunnelApi, FunnelApiError, MovedJob } from './funnel-api';
 import { FunnelSession } from './funnel-session';
 
 /** As notas de uma Opportunity, lidas quando ela é aberta. */
@@ -31,11 +31,19 @@ export type MoveOutcome =
   | { kind: 'changedElsewhere' }
   /** 422: uma regra do funil recusou; o card voltou. */
   | { kind: 'refused'; reason: string }
+  /** A sessão do dono terminou; nada foi enviado ou a API recusou o token, e o card voltou. */
+  | { kind: 'sessionEnded' }
   /** Outra recusa ou falha de rede; o card voltou. */
   | { kind: 'failed' };
 
 /** Por que o quadro não carregou: 429 (limite da demonstração) ou a API não respondeu. */
-export type LoadError = 'rateLimited' | 'unavailable';
+export type LoadError =
+  | 'rateLimited'
+  | 'unavailable'
+  /** A sessão do dono terminou: o quadro não mostra a demonstração no lugar do funil dele. */
+  | 'sessionEnded'
+  /** 403 para um usuário que entrou: a conta não tem um funil (Tenant). */
+  | 'noFunnel';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -49,11 +57,18 @@ export function daysInStage(job: Job, now = Date.now()): number {
 
 @Injectable({ providedIn: 'root' })
 export class FunnelStore {
-  private readonly api = inject(FUNNEL_API);
+  private readonly session = inject(FunnelSession);
+  /** O dono tinha entrado quando o funil abriu; sem isso, o quadro é a demonstração. */
+  private readonly owner = this.session.signedIn;
+  private readonly api = this.guarded(inject(FUNNEL_API));
   private loading?: Promise<void>;
 
-  /** Sem login, o quadro é a demonstração: a API recusa escritas anônimas. */
-  readonly readOnly = !inject(FunnelSession).signedIn;
+  /** A demonstração, para quem não entrou: a API recusa escritas anônimas. */
+  readonly demo = !this.owner;
+  /** A sessão do dono terminou com o quadro aberto (venceu ou 401). */
+  readonly sessionEnded = signal(false);
+  /** Nada se edita na demonstração, nem depois que a sessão do dono termina. */
+  readonly readOnly = computed(() => this.demo || this.sessionEnded());
   readonly jobs = signal<Job[]>([]);
   readonly loadError = signal<LoadError | null>(null);
   /** Filtro de modo, busca e ordem que a lista pede à API. */
@@ -78,6 +93,11 @@ export class FunnelStore {
 
   /** Carrega uma vez; se falhar, diz por quê e deixa tentar de novo. */
   load(): Promise<void> {
+    if (this.demo && this.session.ended) {
+      // Recarregou depois de a sessão vencer: dizer isso, não mostrar a demonstração.
+      this.loadError.set('sessionEnded');
+      return Promise.resolve();
+    }
     this.loading ??= Promise.all([this.api.getJobs(this.query()), this.api.getSummary()]).then(
       ([jobs, summary]) => {
         this.jobs.set(jobs);
@@ -86,8 +106,7 @@ export class FunnelStore {
       },
       (error: unknown) => {
         this.loading = undefined;
-        const status = error instanceof FunnelApiError ? error.status : 0;
-        this.loadError.set(status === 429 ? 'rateLimited' : 'unavailable');
+        this.loadError.set(this.loadErrorOf(error));
       },
     );
     return this.loading;
@@ -107,9 +126,48 @@ export class FunnelStore {
       await this.reload();
       return null;
     } catch (error) {
-      const status = error instanceof FunnelApiError ? error.status : 0;
-      return status === 429 ? 'rateLimited' : 'unavailable';
+      return this.loadErrorOf(error);
     }
+  }
+
+  private loadErrorOf(error: unknown): LoadError {
+    const status = error instanceof FunnelApiError ? error.status : 0;
+    if (status === 401 && this.owner) return 'sessionEnded';
+    if (status === 403 && this.owner) return 'noFunnel';
+    return status === 429 ? 'rateLimited' : 'unavailable';
+  }
+
+  /**
+   * A API que o quadro usa, vigiada: se a sessão do dono venceu, nada é enviado (senão iria
+   * anônimo e leria a demonstração); um 401 termina a sessão.
+   */
+  private guarded(api: FunnelApi): FunnelApi {
+    const guard =
+      <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
+      async (...args: A): Promise<R> => {
+        if (this.owner && !this.session.signedIn) {
+          this.sessionEnded.set(true);
+          throw new FunnelApiError(401, null, 'A sessão do dono terminou.');
+        }
+        try {
+          return await call.apply(api, args);
+        } catch (error) {
+          if (this.owner && error instanceof FunnelApiError && error.status === 401) {
+            this.session.end();
+            this.sessionEnded.set(true);
+          }
+          throw error;
+        }
+      };
+    return {
+      getJobs: guard(api.getJobs),
+      getNotes: guard(api.getNotes),
+      getTransitions: guard(api.getTransitions),
+      getSummary: guard(api.getSummary),
+      moveJob: guard(api.moveJob),
+      saveNotes: guard(api.saveNotes),
+      registerPosting: guard(api.registerPosting),
+    };
   }
 
   isLate(job: Job): boolean {
@@ -147,6 +205,7 @@ export class FunnelStore {
         return { kind: 'changedElsewhere' };
       }
       this.replace(before);
+      if (status === 401 && this.owner) return { kind: 'sessionEnded' };
       if (status === 422 && error instanceof FunnelApiError) {
         return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
       }

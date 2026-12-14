@@ -29,23 +29,35 @@ export class FunnelSession {
     return this.apiUrl !== null && this.auth.kind !== 'none';
   }
 
+  /** O token, enquanto vale; um token vencido fica guardado só para dizer que a sessão terminou. */
   get token(): string | null {
-    const raw = sessionStorage.getItem(TOKEN_KEY);
-    if (!raw) return null;
-    const stored = JSON.parse(raw) as StoredToken;
-    if (stored.expiresAt <= Date.now()) {
-      sessionStorage.removeItem(TOKEN_KEY);
-      return null;
-    }
-    return stored.token;
+    const stored = this.stored();
+    return stored && stored.expiresAt > Date.now() ? stored.token : null;
   }
 
   get signedIn(): boolean {
     return this.token !== null;
   }
 
+  /** O dono entrou nesta aba e a sessão terminou (venceu ou a API respondeu 401), sem sair. */
+  get ended(): boolean {
+    const stored = this.stored();
+    return stored !== null && stored.expiresAt <= Date.now();
+  }
+
+  /** A API recusou o token (401): a sessão termina como se tivesse vencido. */
+  end(): void {
+    const stored = this.stored();
+    if (stored) sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ ...stored, expiresAt: 0 }));
+  }
+
   signOut(): void {
     sessionStorage.removeItem(TOKEN_KEY);
+  }
+
+  private stored(): StoredToken | null {
+    const raw = sessionStorage.getItem(TOKEN_KEY);
+    return raw ? (JSON.parse(raw) as StoredToken) : null;
   }
 
   /** Development: pede o token à API. Cognito: redireciona ao Hosted UI e volta em /funnel/signed-in. */

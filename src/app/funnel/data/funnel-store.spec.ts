@@ -93,7 +93,7 @@ describe('FunnelStore read-only demonstration', () => {
   afterEach(() => sessionStorage.clear());
 
   it('is read-only without sign-in and writable for the owner', () => {
-    expect(TestBed.inject(FunnelStore).readOnly).toBe(true);
+    expect(TestBed.inject(FunnelStore).readOnly()).toBe(true);
 
     TestBed.resetTestingModule();
     sessionStorage.setItem(
@@ -101,7 +101,7 @@ describe('FunnelStore read-only demonstration', () => {
       JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }),
     );
     TestBed.overrideProvider(FUNNEL_API, { useValue: fakeFunnelApi() });
-    expect(TestBed.inject(FunnelStore).readOnly).toBe(false);
+    expect(TestBed.inject(FunnelStore).readOnly()).toBe(false);
   });
 });
 
