@@ -31,7 +31,8 @@ describe('HttpFunnelApi', () => {
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       calls.push({ url, init });
       if (url.endsWith('/notes') && init?.method === 'GET') return Response.json({ notes: 'oi' });
-      if (url.endsWith('/opportunities')) return Response.json({ items: [opportunity] });
+      if (new URL(url).pathname === '/v1/opportunities')
+        return Response.json({ items: [opportunity] });
       if (url.endsWith('/transitions')) return Response.json({ version: 4 });
       return new Response(null, { status: 204 });
     });
@@ -299,5 +300,25 @@ describe('HttpFunnelApi', () => {
       salaryText: 'R$ 12 mil',
       publishedAt: '2026-11-30',
     });
+  });
+
+  it('asks the API for the work modes, the search and the order', async () => {
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    await api.getJobs({ workModes: ['remote', 'onSite'], search: ' sao paulo ', sort: 'fit' });
+
+    const url = new URL(calls[0].url);
+    expect(url.pathname).toBe('/v1/opportunities');
+    expect(url.searchParams.getAll('workMode')).toEqual(['Remote', 'OnSite']);
+    expect(url.searchParams.get('search')).toBe('sao paulo');
+    expect(url.searchParams.get('sort')).toBe('Fit');
+  });
+
+  it('asks for the most recent first by default, without empty filters', async () => {
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    await api.getJobs({ workModes: [], search: '', sort: 'recent' });
+
+    expect(calls[0].url).toBe('http://api/v1/opportunities?sort=Recent');
   });
 });

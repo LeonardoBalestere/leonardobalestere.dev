@@ -3,6 +3,7 @@ import {
   DashboardSummary,
   DiscardReason,
   Job,
+  ListQuery,
   NewPosting,
   Registration,
   Stage,
@@ -55,6 +56,10 @@ export class FunnelStore {
   readonly readOnly = !inject(FunnelSession).signedIn;
   readonly jobs = signal<Job[]>([]);
   readonly loadError = signal<LoadError | null>(null);
+  /** Filtro de modo, busca e ordem que a lista pede à API. */
+  readonly query = signal<ListQuery>({ workModes: [], search: '', sort: 'recent' });
+  /** Só a resposta mais recente vale; as anteriores, se chegarem depois, são ignoradas. */
+  private listRequest = 0;
   readonly summary = signal<DashboardSummary | null>(null);
   /** Notas por Opportunity; ausente enquanto ninguém a abriu. */
   readonly notes = signal<Readonly<Record<string, NotesState>>>({});
@@ -73,7 +78,7 @@ export class FunnelStore {
 
   /** Carrega uma vez; se falhar, diz por quê e deixa tentar de novo. */
   load(): Promise<void> {
-    this.loading ??= Promise.all([this.api.getJobs(), this.api.getSummary()]).then(
+    this.loading ??= Promise.all([this.api.getJobs(this.query()), this.api.getSummary()]).then(
       ([jobs, summary]) => {
         this.jobs.set(jobs);
         this.summary.set(summary);
@@ -88,10 +93,23 @@ export class FunnelStore {
     return this.loading;
   }
 
-  /** Lê a lista de novo, mesmo já carregada. */
+  /** Lê a lista de novo, mesmo já carregada, com o filtro atual. */
   async reload(): Promise<void> {
-    const jobs = await this.api.getJobs();
-    this.jobs.set(jobs);
+    const request = ++this.listRequest;
+    const jobs = await this.api.getJobs(this.query());
+    if (request === this.listRequest) this.jobs.set(jobs);
+  }
+
+  /** Muda o filtro, a busca ou a ordem e relê a lista; responde por que falhou, se falhou. */
+  async setQuery(change: Partial<ListQuery>): Promise<LoadError | null> {
+    this.query.update((query) => ({ ...query, ...change }));
+    try {
+      await this.reload();
+      return null;
+    } catch (error) {
+      const status = error instanceof FunnelApiError ? error.status : 0;
+      return status === 429 ? 'rateLimited' : 'unavailable';
+    }
   }
 
   isLate(job: Job): boolean {
