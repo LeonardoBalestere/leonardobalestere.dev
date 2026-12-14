@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { JobDrawer } from './job-drawer';
 import { NotesState } from '../data/funnel-store';
-import { createSampleJobs } from '../data/sample-data';
+import { aJob } from '../data/funnel-testing';
 
 describe('JobDrawer notes', () => {
   beforeAll(() => {
@@ -11,9 +11,10 @@ describe('JobDrawer notes', () => {
     };
   });
 
-  function render(notes: NotesState) {
+  function render(notes: NotesState, readOnly = false) {
     const fixture = TestBed.createComponent(JobDrawer);
-    fixture.componentRef.setInput('job', createSampleJobs()[0]);
+    fixture.componentRef.setInput('readOnly', readOnly);
+    fixture.componentRef.setInput('job', aJob());
     fixture.componentRef.setInput('notes', notes);
     fixture.detectChanges();
     return { fixture, root: fixture.nativeElement as HTMLElement };
@@ -57,5 +58,12 @@ describe('JobDrawer notes', () => {
     expect(root.querySelector('[role=alert]')!.textContent).toContain('Notas não salvas');
     (root.querySelector('[role=alert] button') as HTMLButtonElement).click();
     expect(changed).toHaveBeenCalledWith('digitado');
+  });
+
+  it('keeps a read-only demonstration from changing the Status or the notes', () => {
+    const { root } = render({ status: 'loaded', text: 'oi' }, true);
+
+    expect(root.querySelector('select')!.disabled).toBe(true);
+    expect(root.querySelector('textarea')!.readOnly).toBe(true);
   });
 });

@@ -46,6 +46,33 @@ describe('HttpFunnelApi', () => {
     expect((calls[0].init?.headers as Record<string, string>)['Authorization']).toBe('Bearer tok');
   });
 
+  it('reads the demonstration anonymously, with no Authorization header', async () => {
+    const api = new HttpFunnelApi('http://api', () => null);
+
+    const [job] = await api.getJobs();
+
+    expect(job.id).toBe(opportunity.id);
+    expect(calls[0].init?.headers as Record<string, string>).not.toHaveProperty('Authorization');
+  });
+
+  it('answers a 429 as a FunnelApiError the board can explain', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 429 }));
+    const api = new HttpFunnelApi('http://api', () => null);
+
+    const error = await api.getJobs().catch((e: unknown) => e);
+
+    expect((error as FunnelApiError).status).toBe(429);
+  });
+
+  it('fails as unreachable when the environment has no API', async () => {
+    const api = new HttpFunnelApi('', () => null, { configured: false });
+
+    const error = await api.getJobs().catch((e: unknown) => e);
+
+    expect((error as FunnelApiError).status).toBe(0);
+    expect(calls).toEqual([]);
+  });
+
   it('loads the board with one request, the list, and reads notes on demand', async () => {
     const api = new HttpFunnelApi('http://api', () => 'tok');
 

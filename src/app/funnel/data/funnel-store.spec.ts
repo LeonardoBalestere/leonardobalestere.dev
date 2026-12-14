@@ -2,58 +2,106 @@ import { TestBed } from '@angular/core/testing';
 import { FunnelStore, daysInStage } from './funnel-store';
 import { Job } from '../funnel.models';
 import { FUNNEL_API, FunnelApi, FunnelApiError } from './funnel-api';
+import { aJob, fakeFunnelApi } from './funnel-testing';
 
 describe('FunnelStore', () => {
   let store: FunnelStore;
 
   beforeEach(async () => {
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: fakeFunnelApi([
+        aJob({ id: 'n', stage: 'new' }),
+        aJob({ id: 'late', stage: 'applied', daysAgo: 20 }),
+        aJob({ id: 'recent', stage: 'applied', daysAgo: 1 }),
+      ]),
+    });
     store = TestBed.inject(FunnelStore);
     await store.load();
   });
 
-  it('loads the sample jobs and summary in demo mode', () => {
-    expect(store.jobs().length).toBeGreaterThan(0);
+  it('loads the list and the summary', () => {
+    expect(store.jobs().map((job) => job.id)).toEqual(['n', 'late', 'recent']);
     expect(store.summary()).not.toBeNull();
+    expect(store.loadError()).toBeNull();
   });
 
   it('moves a job and records the transition', async () => {
-    const job = store.jobs().find((j) => j.stage === 'new')!;
-    await store.move(job.id, 'toApply');
+    await store.move('n', 'toApply');
 
-    const moved = store.jobs().find((j) => j.id === job.id)!;
+    const moved = store.jobs().find((j) => j.id === 'n')!;
     expect(moved.stage).toBe('toApply');
     expect(moved.history.at(-1)?.stage).toBe('toApply');
-    expect(moved.history.length).toBe(job.history.length + 1);
+    expect(moved.history.length).toBe(2);
   });
 
   it('requires a reason to discard', async () => {
-    const job = store.jobs().find((j) => j.stage === 'new')!;
-    await expect(store.move(job.id, 'discarded')).rejects.toThrow();
+    await expect(store.move('n', 'discarded')).rejects.toThrow();
 
-    await store.move(job.id, 'discarded', 'notInterested');
-    const discarded = store.jobs().find((j) => j.id === job.id)!;
+    await store.move('n', 'discarded', 'notInterested');
+    const discarded = store.jobs().find((j) => j.id === 'n')!;
     expect(discarded.stage).toBe('discarded');
     expect(discarded.discardReason).toBe('notInterested');
   });
 
   it('flags applied jobs past the return deadline as late', () => {
-    const late = store.lateJobs();
-    expect(late.length).toBeGreaterThan(0);
-    for (const job of late) {
-      expect(job.stage).toBe('applied');
-      expect(daysInStage(job)).toBeGreaterThan(store.returnDays());
-    }
+    expect(store.lateJobs().map((job) => job.id)).toEqual(['late']);
+    expect(daysInStage(store.lateJobs()[0])).toBeGreaterThan(store.returnDays());
   });
 
   it('reads notes when an Opportunity is opened, then saves them', async () => {
-    const job = store.jobs()[0];
-    expect(store.notes()[job.id]).toBeUndefined();
+    expect(store.notes()['n']).toBeUndefined();
 
-    await store.openNotes(job.id);
-    expect(store.notes()[job.id]?.status).toBe('loaded');
+    await store.openNotes('n');
+    expect(store.notes()['n']?.status).toBe('loaded');
 
-    await store.saveNotes(job.id, 'Falar com a recrutadora');
-    expect(store.notes()[job.id]).toEqual({ status: 'loaded', text: 'Falar com a recrutadora' });
+    await store.saveNotes('n', 'Falar com a recrutadora');
+    expect(store.notes()['n']).toEqual({ status: 'loaded', text: 'Falar com a recrutadora' });
+  });
+});
+
+describe('FunnelStore load failures', () => {
+  function storeFailingWith(status: number) {
+    const getJobs = vi
+      .fn()
+      .mockRejectedValueOnce(new FunnelApiError(status, null, String(status)))
+      .mockResolvedValue([aJob()]);
+    TestBed.overrideProvider(FUNNEL_API, { useValue: fakeFunnelApi([], { getJobs }) });
+    return TestBed.inject(FunnelStore);
+  }
+
+  it('asks the visitor to wait on 429, and loads on retry', async () => {
+    const store = storeFailingWith(429);
+
+    await store.load();
+    expect(store.loadError()).toBe('rateLimited');
+
+    await store.load();
+    expect(store.loadError()).toBeNull();
+    expect(store.jobs().length).toBe(1);
+  });
+
+  it('says the API is unavailable when it cannot be reached', async () => {
+    const store = storeFailingWith(0);
+
+    await store.load();
+
+    expect(store.loadError()).toBe('unavailable');
+  });
+});
+
+describe('FunnelStore read-only demonstration', () => {
+  afterEach(() => sessionStorage.clear());
+
+  it('is read-only without sign-in and writable for the owner', () => {
+    expect(TestBed.inject(FunnelStore).readOnly).toBe(true);
+
+    TestBed.resetTestingModule();
+    sessionStorage.setItem(
+      'funnel.accessToken',
+      JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }),
+    );
+    TestBed.overrideProvider(FUNNEL_API, { useValue: fakeFunnelApi() });
+    expect(TestBed.inject(FunnelStore).readOnly).toBe(false);
   });
 });
 

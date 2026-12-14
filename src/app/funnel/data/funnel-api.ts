@@ -9,7 +9,7 @@ import {
   Stage,
   WorkMode,
 } from '../funnel.models';
-import { createSampleJobs, createSampleSummary } from './sample-data';
+import { createSampleSummary } from './sample-data';
 import { FunnelSession } from './funnel-session';
 import { components } from './funnel-api.contract';
 
@@ -41,38 +41,6 @@ export interface FunnelApi {
   saveNotes(id: string, notes: string): Promise<void>;
   /** Provisório: só o dono adiciona uma vaga à mão (ver HttpFunnelApi.registerPosting). */
   registerPosting(posting: NewPosting): Promise<Registration>;
-}
-
-/**
- * Modo demonstração: serve o conjunto de exemplo e aceita as alterações só na
- * memória da página. Recarregar volta ao estado inicial.
- */
-export class DemoFunnelApi implements FunnelApi {
-  private readonly jobs = createSampleJobs();
-
-  getJobs(): Promise<Job[]> {
-    return Promise.resolve(this.jobs.map(({ notes, ...job }) => job));
-  }
-
-  getNotes(id: string): Promise<string> {
-    return Promise.resolve(this.jobs.find((job) => job.id === id)?.notes ?? '');
-  }
-
-  getSummary(): Promise<DashboardSummary> {
-    return Promise.resolve(createSampleSummary());
-  }
-
-  moveJob(_id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob> {
-    return Promise.resolve({ stage, discardReason: reason });
-  }
-
-  saveNotes(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  registerPosting(): Promise<Registration> {
-    return Promise.reject(new Error('A demonstração não adiciona vagas.'));
-  }
 }
 
 // Os formatos da API (/v1) vêm do contrato copiado em contracts/ (`npm run funnel:contract`):
@@ -132,7 +100,10 @@ const ORIGIN_FROM_API: Record<Schemas['Origin'], Origin> = {
   Manual: 'manual',
 };
 
-/** O dono, contra a API do job-funnel, com o access token da sessão. */
+/**
+ * A API do job-funnel: com o access token da sessão, o Tenant do dono; sem token, a requisição é
+ * anônima e a API responde com o Tenant de demonstração, só leitura (403 em escrita, 60/min).
+ */
 export class HttpFunnelApi implements FunnelApi {
   /** A versão que a lista mostrou, que a transição precisa citar (409 se mudou no meio). */
   private readonly versions = new Map<string, number>();
@@ -140,6 +111,7 @@ export class HttpFunnelApi implements FunnelApi {
   constructor(
     private readonly baseUrl: string,
     private readonly token: () => string | null,
+    private readonly options = { configured: true },
   ) {}
 
   /** Só a lista: as notas de cada Opportunity são lidas quando o dono a abre. */
@@ -237,6 +209,13 @@ export class HttpFunnelApi implements FunnelApi {
     const token = this.token();
     if (token) headers['Authorization'] = `Bearer ${token}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (!this.options.configured) {
+      throw new FunnelApiError(
+        0,
+        null,
+        'Este ambiente não tem a API do funil (environment.apiUrl).',
+      );
+    }
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}${path}`, {
@@ -290,9 +269,10 @@ export const FUNNEL_API = new InjectionToken<FunnelApi>('FunnelApi', {
   providedIn: 'root',
   factory: () => {
     const session = inject(FunnelSession);
-    // Sem API configurada ou sem login, a tela é a demonstração.
-    return session.apiUrl && session.signedIn
-      ? new HttpFunnelApi(session.apiUrl, () => session.token)
-      : new DemoFunnelApi();
+    // Sem login, a requisição é anônima e a API responde com o Tenant de demonstração (ADR 0008).
+    // Sem apiUrl o funil não tem de onde ler: a tela diz que a API não está disponível.
+    return new HttpFunnelApi(session.apiUrl ?? '', () => (session.apiUrl ? session.token : null), {
+      configured: session.apiUrl !== null,
+    });
   },
 });

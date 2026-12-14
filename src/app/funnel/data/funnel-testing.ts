@@ -1,0 +1,42 @@
+import { FunnelApi } from './funnel-api';
+import { createSampleSummary } from './sample-data';
+import { Job } from '../funnel.models';
+
+/** Uma Opportunity para testes; `daysAgo` data a última transição. */
+export function aJob(overrides: Partial<Job> & { daysAgo?: number } = {}): Job {
+  const { daysAgo = 1, ...rest } = overrides;
+  const at = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
+  const stage = rest.stage ?? 'new';
+  return {
+    id: '1',
+    title: 'Backend .NET',
+    company: 'Acme',
+    location: 'Remoto',
+    url: 'https://example.com/job',
+    fit: 80,
+    fitReason: '',
+    channel: 'LinkedIn',
+    origin: 'manual',
+    requiredTerms: ['C#'],
+    niceToHaveTerms: [],
+    stage,
+    history: [{ stage, at }],
+    ...rest,
+  };
+}
+
+/** Uma FunnelApi em memória, que aceita tudo; sobrescreva o que o teste precisa. */
+export function fakeFunnelApi(
+  jobs: Job[] = [aJob()],
+  overrides: Partial<FunnelApi> = {},
+): FunnelApi {
+  return {
+    getJobs: async () => jobs.map((job) => ({ ...job })),
+    getNotes: async () => '',
+    getSummary: async () => createSampleSummary(),
+    moveJob: async (_id, stage, discardReason) => ({ stage, discardReason }),
+    saveNotes: async () => undefined,
+    registerPosting: async () => ({ kind: 'created', id: 'new' }),
+    ...overrides,
+  };
+}

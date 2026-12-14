@@ -122,6 +122,7 @@ export class Kanban implements OnDestroy {
   }
 
   protected onDragStart(event: DragEvent, job: Job): void {
+    if (this.store.readOnly) return;
     this.draggedId = job.id;
     event.dataTransfer?.setData('text/plain', String(job.id));
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
@@ -148,7 +149,7 @@ export class Kanban implements OnDestroy {
 
   /** Descartar abre o diálogo de motivo; as demais etapas mudam direto. */
   protected requestMove(job: Job, stage: Stage): void {
-    if (job.stage === stage) return;
+    if (this.store.readOnly || job.stage === stage) return;
     if (stage === 'discarded') {
       this.pendingDiscard.set(job);
       return;

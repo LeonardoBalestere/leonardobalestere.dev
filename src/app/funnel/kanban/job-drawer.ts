@@ -40,6 +40,7 @@ import { NotesState } from '../data/funnel-store';
           class="field"
           [attr.aria-label]="t().job.status"
           [value]="job().stage"
+          [disabled]="readOnly()"
           (change)="onStageChange($event)"
         >
           @for (stage of stages; track stage) {
@@ -90,6 +91,7 @@ import { NotesState } from '../data/funnel-store';
           @case ('loaded') {
             <textarea
               class="field"
+              [readOnly]="readOnly()"
               [placeholder]="t().job.notesPlaceholder"
               [value]="notesText()"
               (blur)="onNotesBlur($event)"
@@ -278,6 +280,8 @@ import { NotesState } from '../data/funnel-store';
 export class JobDrawer {
   readonly job = input.required<Job>();
   readonly notes = input.required<NotesState>();
+  /** Demonstração: sem mudar o status nem editar as notas. */
+  readonly readOnly = input(false);
   readonly closed = output<void>();
   readonly retryNotes = output<void>();
   readonly stageChange = output<Stage>();
@@ -321,7 +325,7 @@ export class JobDrawer {
 
   protected onNotesBlur(event: Event): void {
     const notes = (event.target as HTMLTextAreaElement).value;
-    if (this.notes().status === 'loaded' && notes !== this.notesText())
+    if (!this.readOnly() && this.notes().status === 'loaded' && notes !== this.notesText())
       this.notesChange.emit(notes);
   }
 }
