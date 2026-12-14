@@ -41,7 +41,7 @@ The funnel (`/funnel`) reads its settings from `src/environments/`, swapped by t
 
 | Configuration | File | API | Owner sign-in |
 |---|---|---|---|
-| `production` (`npm run build`) | `environment.ts` | `https://api.jobfunnel.leonardobalestere.dev` | none yet: the demonstration |
+| `production` (`npm run build`) | `environment.ts` | `https://api.jobfunnel.leonardobalestere.dev` | Cognito Hosted UI, code flow with PKCE |
 | `development` (`npm start`) | `environment.development.ts` | `http://localhost:5024` | the API's `POST /dev/token` |
 | `localstack` (`npx ng serve -c localstack`) | `environment.localstack.ts` | `http://localhost:5024` | Cognito emulated in LocalStack, code flow with PKCE |
 
@@ -79,7 +79,7 @@ npm run funnel:contract -- --types-only   # regenerate the types from the commit
 `package.json` overrides `openapi-typescript`'s TypeScript peer range (`^5`) with this project's TypeScript 6; it only uses TypeScript to print the generated file.
 
 ### Production
-`environment.ts` points at the API's public address (`terraform output api_hostname` in job-funnel's `infra/base`). To turn on the owner's sign-in there, set `auth` to `{ kind: 'cognito', hostedUi, clientId, redirectUri }` with the values of `terraform output sign_in` in job-funnel's `infra/base`. The API must allow this site's origin (`Cors__AllowedOrigin`) and the pool must list the callback.
+`environment.ts` points at the API's public address (`terraform output api_hostname` in job-funnel's `infra/base`) and signs the owner in through the Cognito Hosted UI with the values of `terraform output sign_in` (Hosted UI, client id, callback and sign-out URLs). **Sign out** also ends the Hosted UI session through the pool's sign-out URL, so the next sign-in asks for the password again. The API allows only this site's origin (`personal_site_origin` in Terraform), which is also the callback's origin; PR previews can't call it.
 
 ### Known gaps
 * The dashboard and the workspace header show sample numbers, labeled as such: the Dashboard service that will serve them does not exist yet. Job counts on the dashboard come from the API.
