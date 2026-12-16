@@ -48,24 +48,23 @@ The funnel (`/funnel`) reads its settings from `src/environments/`, swapped by t
 Without a signed-in owner, the funnel reads the API anonymously, and the API answers with its demonstration Tenant (16 fictitious Opportunities, job-funnel's ADR 0008). The demonstration is read-only (the API refuses anonymous writes with 403) and limited to 60 requests a minute per address (429 beyond, and the board asks the visitor to wait a minute). Tokens are kept in `sessionStorage`, so they are per tab and end with it.
 
 ### Funnel against the local API
-The backend is [job-funnel](https://github.com/LeonardoBalestere/job-funnel). In its root, put a SQL Server password in `.env` (`MSSQL_SA_PASSWORD=...`, git-ignored), then:
+The funnel needs the [job-funnel](https://github.com/LeonardoBalestere/job-funnel) API running locally first. How to start it is in job-funnel's README (plain local run) and in its `infra/local/README.md` (with the Cognito pool emulated by LocalStack).
+
+With the plain local API running:
 
 ```bash
-docker compose up --build          # SQL Server, migrations, API on http://localhost:5024
+npm start
 ```
 
-Here, `npm start`, open `http://localhost:4200/funnel/login` and click **Entrar**: the API issues an owner token, valid until it restarts, and the board reads and writes your local database.
+Open `http://localhost:4200/funnel/login` and click **Sign in**: the API issues an owner token, valid until it restarts, and the board reads and writes your local database.
 
-To work on the real sign-in flow instead, use the Cognito pool emulated by LocalStack, as job-funnel's `infra/local/README.md` describes: add `LOCALSTACK_AUTH_TOKEN` (a LocalStack plan with Cognito) and `OWNER_PASSWORD` to the same `.env`, then:
+With the LocalStack setup running, to work on the real sign-in flow:
 
 ```bash
-# in job-funnel
-docker compose -f compose.yaml -f compose.localstack.yaml up --build
-# here
 npx ng serve -c localstack
 ```
 
-**Entrar** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with your `OWNER_PASSWORD`, and `/funnel/signed-in` exchanges the code for the token.
+**Sign in** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with the `OWNER_PASSWORD` set in job-funnel's `.env`, and `/funnel/signed-in` exchanges the code for the token.
 
 ### Funnel API contract
 The funnel's request and response types come from the Funnel API's OpenAPI contract, as job-funnel's ADR 0011 asks. `contracts/funnel-v1.json` is a committed copy of the API's `/openapi/v1.json` (the same document job-funnel's CI publishes as the `openapi-funnel-v1` artifact), and `src/app/funnel/data/funnel-api.contract.ts` is generated from it with `openapi-typescript`. A change that breaks a field the board reads fails `npm run build`.
