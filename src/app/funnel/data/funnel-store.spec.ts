@@ -168,6 +168,7 @@ describe('daysInStage', () => {
 describe('FunnelStore Status changes', () => {
   const job: Job = {
     id: '1',
+    postingId: 'p1',
     title: 'Backend',
     company: 'Acme',
     location: 'Remoto',
@@ -299,26 +300,81 @@ describe('FunnelStore notes saves', () => {
 });
 
 describe('FunnelStore registration', () => {
-  it('reloads the list, in one request, after adding a posting', async () => {
-    const getJobs = vi.fn(async () => []);
+  const posting = {
+    title: 't',
+    company: 'c',
+    url: 'https://example.com',
+    workMode: 'remote' as const,
+  };
+  const recent = () => aJob({ id: 'opp', postingId: 'p-new', createdAt: new Date().toISOString() });
+
+  function storeWith(api: Partial<FunnelApi>) {
     TestBed.overrideProvider(FUNNEL_API, {
-      useValue: {
-        getJobs,
-        getSummary: async () => null,
-        registerPosting: async () => ({ kind: 'created', id: 'x' }),
-      } as unknown as FunnelApi,
+      useValue: { getJobs: async () => [], getSummary: async () => null, ...api } as FunnelApi,
     });
     const store = TestBed.inject(FunnelStore);
+    store.registrationWaits = [0, 0, 0];
+    return store;
+  }
 
-    const result = await store.register({
-      title: 't',
-      company: 'c',
-      url: 'https://example.com',
-      workMode: 'remote',
+  it('waits for the Opportunity of the posting Catalog registered, then reloads the list', async () => {
+    const findByPosting = vi
+      .fn<FunnelApi['findByPosting']>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(recent());
+    const getJobs = vi.fn(async () => [recent()]);
+    const store = storeWith({
+      registerPosting: async () => ({ kind: 'created', postingId: 'p-new' }),
+      findByPosting,
+      getJobs,
     });
 
-    expect(result).toEqual({ kind: 'created', id: 'x' });
+    expect(await store.register(posting)).toEqual({ kind: 'created', id: 'opp' });
+    expect(findByPosting).toHaveBeenCalledTimes(2);
+    expect(findByPosting).toHaveBeenCalledWith('p-new');
     expect(getJobs).toHaveBeenCalledTimes(1);
+    expect(store.jobs().map((job) => job.id)).toEqual(['opp']);
+  });
+
+  it('opens the existing Opportunity when Catalog already had the link', async () => {
+    const store = storeWith({
+      registerPosting: async () => ({ kind: 'existing', postingId: 'p-new' }),
+      findByPosting: async () => recent(),
+    });
+
+    expect(await store.register(posting)).toEqual({ kind: 'existing', id: 'opp' });
+  });
+
+  it('takes an Opportunity much older than the registration as existing', async () => {
+    const old = aJob({ id: 'old', postingId: 'p-new', createdAt: '2026-12-01T10:00:00Z' });
+    const store = storeWith({
+      registerPosting: async () => ({ kind: 'created', postingId: 'p-new' }),
+      findByPosting: async () => old,
+    });
+
+    expect(await store.register(posting)).toEqual({ kind: 'existing', id: 'old' });
+  });
+
+  it('answers pending when the Opportunity does not arrive in time', async () => {
+    const findByPosting = vi.fn(async () => null);
+    const store = storeWith({
+      registerPosting: async () => ({ kind: 'created', postingId: 'p-new' }),
+      findByPosting,
+    });
+
+    expect(await store.register(posting)).toEqual({ kind: 'pending' });
+    expect(findByPosting).toHaveBeenCalledTimes(3);
+  });
+
+  it('answers the errors by field and does not wait', async () => {
+    const findByPosting = vi.fn(async () => null);
+    const store = storeWith({
+      registerPosting: async () => ({ kind: 'invalid', errors: { url: ['bad'] } }),
+      findByPosting,
+    });
+
+    expect(await store.register(posting)).toEqual({ kind: 'invalid', errors: { url: ['bad'] } });
+    expect(findByPosting).not.toHaveBeenCalled();
   });
 });
 

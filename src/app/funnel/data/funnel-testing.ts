@@ -9,6 +9,7 @@ export function aJob(overrides: Partial<Job> & { daysAgo?: number } = {}): Job {
   const stage = rest.stage ?? 'new';
   return {
     id: '1',
+    postingId: 'p1',
     title: 'Backend .NET',
     company: 'Acme',
     location: 'Remoto',
@@ -46,7 +47,8 @@ export function fakeFunnelApi(
       lastFollowUpAt: new Date().toISOString(),
       followUpDueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     }),
-    registerPosting: async () => ({ kind: 'created', id: 'new' }),
+    registerPosting: async () => ({ kind: 'created', postingId: 'p-new' }),
+    findByPosting: async (postingId) => jobs.find((job) => job.postingId === postingId) ?? null,
     getReminderSettings: async () => ({ followUpDays: 7, noResponseDays: 30 }),
     saveReminderSettings: async (settings) => ({ kind: 'saved', settings }),
     processDeadlines: async () => [],

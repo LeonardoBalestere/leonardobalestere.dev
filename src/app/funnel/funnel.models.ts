@@ -64,11 +64,24 @@ export interface NewPosting {
   terms?: string[];
 }
 
-/** O que a API respondeu ao registro: a Opportunity nova, a que já existia ou os erros por campo. */
+/** Os erros por campo que a API devolveu a um registro. */
+export type RegistrationErrors = Partial<Record<keyof NewPosting, string[]>>;
+
+/** O que o Catálogo respondeu ao registro: o id da vaga (nova ou que já tinha) ou os erros. */
+export type CatalogRegistration =
+  | { kind: 'created'; postingId: string }
+  | { kind: 'existing'; postingId: string }
+  | { kind: 'invalid'; errors: RegistrationErrors };
+
+/**
+ * Como terminou o registro de uma vaga à mão: a Opportunity nova, a que já existia, os erros por
+ * campo, ou `pending` quando o Catálogo aceitou a vaga e o funil ainda não a mostra.
+ */
 export type Registration =
   | { kind: 'created'; id: string }
   | { kind: 'existing'; id: string }
-  | { kind: 'invalid'; errors: Partial<Record<keyof NewPosting, string[]>> };
+  | { kind: 'invalid'; errors: RegistrationErrors }
+  | { kind: 'pending' };
 
 /** Os prazos do dono, em dias (Reminder Settings no Funnel). */
 export interface ReminderSettings {
@@ -112,6 +125,8 @@ export interface Transition {
 
 export interface Job {
   id: string;
+  /** O id da vaga no Catálogo, derivado do link; o mesmo para a vaga e a sua Opportunity. */
+  postingId: string;
   title: string;
   company: string;
   location: string;

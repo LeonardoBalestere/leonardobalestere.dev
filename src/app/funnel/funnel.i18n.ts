@@ -250,6 +250,7 @@ const pt = {
     failed: 'Não foi possível adicionar a vaga. Tente de novo.',
     added: (company: string) => `${company} entrou em Vou aplicar.`,
     alreadyThere: (company: string) => `${company}: essa vaga já estava no funil.`,
+    pending: 'Vaga registrada. Ela aparece no quadro em instantes; recarregue se não aparecer.',
   },
   origins: {
     automatedSearch: 'Busca automática',
@@ -515,6 +516,7 @@ const en: FunnelText = {
     failed: "Couldn't add the job. Try again.",
     added: (company) => `${company} went to To apply.`,
     alreadyThere: (company) => `${company}: this job was already in the funnel.`,
+    pending: "Job registered. It shows on the board in a moment; reload if it doesn't.",
   },
   origins: {
     automatedSearch: 'Automated search',

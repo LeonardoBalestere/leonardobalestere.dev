@@ -1,0 +1,175 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Job Funnel: Catalog API",
+    "description": "Every job posting enters here. Only the owner registers postings; the demonstration is read-only.",
+    "version": "v1"
+  },
+  "paths": {
+    "/v1/postings": {
+      "post": {
+        "tags": ["Postings"],
+        "summary": "Registers a job posting, which enters the funnel shortly after",
+        "description": "The posting's id is derived from its normalized link, as docs/domain-model.md describes, so a link the catalog already has, in any of the forms that normalize alike, is the same posting: registering it again changes nothing and answers 200. A posting added by hand (origin Manual) has no fit assessment.",
+        "operationId": "RegisterJobPosting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterJobPostingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredJobPosting"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisteredJobPosting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Origin": {
+        "enum": ["AutomatedSearch", "EmailAlert", "Manual"],
+        "description": "The way a Job Posting entered the system."
+      },
+      "RegisteredJobPosting": {
+        "required": ["postingId"],
+        "type": "object",
+        "properties": {
+          "postingId": {
+            "type": "string"
+          }
+        },
+        "description": "The posting's id, derived from its link."
+      },
+      "RegisterJobPostingRequest": {
+        "required": ["title", "company", "url", "workMode", "origin"],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "url": {
+            "type": ["null", "string"],
+            "description": "An absolute http or https link to the original posting; its id is derived from it.",
+            "format": "uri"
+          },
+          "location": {
+            "type": ["null", "string"]
+          },
+          "workMode": {
+            "$ref": "#/components/schemas/WorkMode"
+          },
+          "level": {
+            "type": ["null", "string"]
+          },
+          "international": {
+            "type": "boolean"
+          },
+          "salaryText": {
+            "type": ["null", "string"]
+          },
+          "channel": {
+            "type": ["null", "string"]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "fitScore": {
+            "type": ["null", "integer"],
+            "description": "From 0 to 100, with its reason; left out for a posting added by hand.",
+            "format": "int32"
+          },
+          "fitReason": {
+            "type": ["null", "string"]
+          },
+          "publishedAt": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "terms": {
+            "type": ["null", "array"],
+            "items": {
+              "type": "string"
+            },
+            "description": "The canonical names of the posting's terms."
+          }
+        },
+        "description": "A Job Posting to register. Optional text left out or null is empty."
+      },
+      "WorkMode": {
+        "enum": ["Remote", "Hybrid", "OnSite"],
+        "description": "Where a Job Posting's work is done."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Postings"
+    }
+  ]
+}

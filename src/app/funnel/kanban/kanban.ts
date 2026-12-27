@@ -89,6 +89,10 @@ export class Kanban implements OnDestroy {
     const params = route.snapshot.queryParamMap;
     const openId = params.get('open');
     const registered = params.get('registered');
+    if (registered === 'pending') {
+      this.showToast(this.t().newPosting.pending);
+      void router.navigate([], { relativeTo: route, queryParams: {}, replaceUrl: true });
+    }
     if (!openId) return;
     const opener = effect(() => {
       const job = this.store.jobs().find((j) => j.id === openId);

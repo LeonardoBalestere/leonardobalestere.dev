@@ -190,6 +190,7 @@ export class FunnelStore {
       saveNotes: guard(api.saveNotes),
       recordFollowUp: guard(api.recordFollowUp),
       registerPosting: guard(api.registerPosting),
+      findByPosting: guard(api.findByPosting),
       getReminderSettings: guard(api.getReminderSettings),
       saveReminderSettings: guard(api.saveReminderSettings),
       processDeadlines: guard(api.processDeadlines),
@@ -293,12 +294,35 @@ export class FunnelStore {
     }
   }
 
-  /** Adiciona uma vaga à mão e relê a lista, que é uma requisição só. */
+  /**
+   * Adiciona uma vaga à mão: o Catálogo a registra e o Funnel cria a Opportunity ao consumir o
+   * evento, cerca de um segundo depois (ADR 0002). Até o tempo real chegar, a tela espera por ela
+   * relendo a lista, e responde `pending` se ela não chegar em `registrationWaits`.
+   */
   async register(posting: NewPosting): Promise<Registration> {
-    const result = await this.api.registerPosting(posting);
-    if (result.kind !== 'invalid') await this.reload();
-    return result;
+    const startedAt = Date.now();
+    const registration = await this.api.registerPosting(posting);
+    if (registration.kind === 'invalid') return registration;
+    let job: Job | null = null;
+    for (const wait of this.registrationWaits) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      job = await this.api.findByPosting(registration.postingId);
+      if (job) break;
+    }
+    await this.reload().catch(() => undefined);
+    if (!job) return { kind: 'pending' };
+    // O Catálogo não tem as vagas que entraram pelo endpoint provisório do Funnel: ele responde
+    // 201, e a Opportunity que o funil já tinha é bem mais velha que este registro.
+    const existing =
+      registration.kind === 'existing' ||
+      Date.parse(job.createdAt) < startedAt - FunnelStore.OLDER_THAN_THIS_REGISTRATION_MS;
+    return { kind: existing ? 'existing' : 'created', id: job.id };
   }
+
+  /** As pausas, em ms, antes de cada procura pela Opportunity de uma vaga registrada (~12 s). */
+  registrationWaits: readonly number[] = [300, 700, 1000, 1500, 2000, 3000, 3500];
+
+  private static readonly OLDER_THAN_THIS_REGISTRATION_MS = 60_000;
 
   private replace(changed: Job): void {
     this.jobs.update((jobs) => jobs.map((job) => (job.id === changed.id ? changed : job)));
