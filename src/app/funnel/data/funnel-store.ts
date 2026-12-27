@@ -251,12 +251,7 @@ export class FunnelStore {
       }
       return { kind: 'recorded' };
     } catch (error) {
-      const status = error instanceof FunnelApiError ? error.status : 0;
-      if (status === 401 && this.owner) return { kind: 'sessionEnded' };
-      if (status === 422 && error instanceof FunnelApiError) {
-        return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
-      }
-      return { kind: 'failed' };
+      return writeRefusal(error, this.owner);
     }
   }
 
@@ -294,11 +289,7 @@ export class FunnelStore {
         return { kind: 'changedElsewhere' };
       }
       this.replace(before);
-      if (status === 401 && this.owner) return { kind: 'sessionEnded' };
-      if (status === 422 && error instanceof FunnelApiError) {
-        return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
-      }
-      return { kind: 'failed' };
+      return writeRefusal(error, this.owner);
     }
   }
 
@@ -360,6 +351,22 @@ export class FunnelStore {
   private setNotes(id: string, state: NotesState): void {
     this.notes.update((notes) => ({ ...notes, [id]: state }));
   }
+}
+
+/**
+ * Traduz o erro de uma escrita: 401 do dono encerra a sessão, 422 é uma regra do funil que
+ * recusou (com o motivo da API) e o resto é falha.
+ */
+function writeRefusal(
+  error: unknown,
+  owner: boolean,
+): { kind: 'sessionEnded' } | { kind: 'refused'; reason: string } | { kind: 'failed' } {
+  if (!(error instanceof FunnelApiError)) return { kind: 'failed' };
+  if (error.status === 401 && owner) return { kind: 'sessionEnded' };
+  if (error.status === 422) {
+    return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
+  }
+  return { kind: 'failed' };
 }
 
 /**
