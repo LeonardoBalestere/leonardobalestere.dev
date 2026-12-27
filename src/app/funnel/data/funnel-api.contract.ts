@@ -14,11 +14,7 @@ export interface paths {
      */
     get: operations['ListOpportunities'];
     put?: never;
-    /**
-     * Provisional: registers a posting, which enters the funnel as an opportunity
-     * @description Provisional until postings are cataloged: a later release removes this operation from v1, as an exception to the API's backward compatibility, and postings are added through the catalog instead. The posting id is derived from the link, which is normalized first: among other rules it becomes https and loses its default port, its fragment and known tracking parameters, and its other query parameters are sorted by name. The id is the first 16 hexadecimal characters, in lowercase, of the SHA-1 of the normalized link encoded as UTF-8, and the opportunity keeps the normalized link, so links that normalize alike are the same posting. The rules, with examples: https://github.com/LeonardoBalestere/job-funnel/blob/main/docs/domain-model.md#link-normalization. A posting added by hand (origin Manual) has no fit assessment and enters the funnel as ToApply; one found automatically enters as New. Registering a posting the funnel already has changes nothing and answers 200 with the opportunity it already has.
-     */
-    post: operations['RegisterPosting'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -290,52 +286,6 @@ export interface components {
       /** @description The ids of the opportunities discarded for lack of response in this run. */
       discarded: string[];
     };
-    /** @description The Opportunity a registered posting has, and the posting's id, derived from its link. */
-    RegisteredOpportunity: {
-      /** Format: uuid */
-      id: string;
-      postingId: string;
-    };
-    /**
-     * @description A Job Posting to register, with the fields its Posting Snapshot copies. Optional text left out
-     *     or null is empty. The posting's id is not among them: it is derived from the link.
-     */
-    RegisterPostingRequest: {
-      title: string;
-      company: string;
-      /**
-       * Format: uri
-       * @description An absolute http or https link to the original posting. The posting's id is derived from it,
-       *     once normalized, and the Posting Snapshot keeps it normalized.
-       */
-      url: string;
-      location?: null | string;
-      workMode: components['schemas']['WorkMode'];
-      level?: null | string;
-      international?: boolean;
-      salaryText?: null | string;
-      channel?: null | string;
-      /**
-       * @description Origin.Manual for a posting added by hand, which enters the funnel as
-       *     OpportunityStatus.ToApply; any other origin enters as OpportunityStatus.New.
-       */
-      origin: components['schemas']['Origin'];
-      /**
-       * Format: int32
-       * @description From 0 to 100; left out, with the reason, for a posting added by hand, which has no fit assessment.
-       */
-      fitScore?: null | number;
-      fitReason?: null | string;
-      /** Format: date */
-      publishedAt?: null | string;
-      /** @description The canonical names of the posting's terms. */
-      terms?: null | string[];
-      /**
-       * Format: int32
-       * @description The version of the Job Posting; 1 unless it changed since it was published.
-       */
-      postingVersion?: number;
-    };
     /** @description A tenant's Reminder Settings. */
     ReminderSettingsView: {
       /**
@@ -465,48 +415,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OpportunityListResponse'];
-        };
-      };
-      /** @description Bad Request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
-        };
-      };
-    };
-  };
-  RegisterPosting: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RegisterPostingRequest'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['RegisteredOpportunity'];
-        };
-      };
-      /** @description Created */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['RegisteredOpportunity'];
         };
       };
       /** @description Bad Request */
