@@ -22,6 +22,10 @@ describe('HttpFunnelApi', () => {
     appliedAt: null,
     createdAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-02T10:00:00Z',
+    statusEnteredAt: '2026-12-01T10:00:00Z',
+    lastFollowUpAt: null,
+    followUpDueAt: null,
+    followUpDue: false,
     version: 3,
   };
   const calls: { url: string; init?: RequestInit }[] = [];
@@ -48,7 +52,8 @@ describe('HttpFunnelApi', () => {
     expect(job.id).toBe(opportunity.id);
     expect(job.stage).toBe('toApply');
     expect(job.origin).toBe('manual');
-    expect(job.history.at(-1)).toEqual({ stage: 'toApply', at: opportunity.updatedAt });
+    expect(job.history.at(-1)).toEqual({ stage: 'toApply', at: opportunity.statusEnteredAt });
+    expect(job.followUpDue).toBe(false);
     expect((calls[0].init?.headers as Record<string, string>)['Authorization']).toBe('Bearer tok');
   });
 
@@ -149,6 +154,9 @@ describe('HttpFunnelApi', () => {
             status: 'Applied',
             discardReason: null,
             appliedAt: '2026-12-03T10:00:00Z',
+            statusEnteredAt: '2026-12-03T10:00:00Z',
+            followUpDueAt: '2026-12-10T10:00:00Z',
+            followUpDue: false,
             version: 4,
           })
         : Response.json({ items: [opportunity] }),
@@ -160,7 +168,60 @@ describe('HttpFunnelApi', () => {
       stage: 'applied',
       discardReason: undefined,
       appliedAt: '2026-12-03T10:00:00Z',
+      statusEnteredAt: '2026-12-03T10:00:00Z',
+      followUpDue: false,
+      followUpDueAt: '2026-12-10T10:00:00Z',
     });
+  });
+
+  it('reads whether an Opportunity is due for a follow-up from the list', async () => {
+    const due = {
+      ...opportunity,
+      status: 'Interview',
+      followUpDue: true,
+      followUpDueAt: '2026-12-08T10:00:00Z',
+      lastFollowUpAt: '2026-12-01T10:00:00Z',
+    };
+    vi.stubGlobal('fetch', async () => Response.json({ items: [due] }));
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    const [job] = await api.getJobs();
+
+    expect(job).toMatchObject({
+      stage: 'interview',
+      followUpDue: true,
+      followUpDueAt: '2026-12-08T10:00:00Z',
+      lastFollowUpAt: '2026-12-01T10:00:00Z',
+    });
+  });
+
+  it('records a follow-up and keeps the version it answers', async () => {
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith('/follow-ups'))
+        return Response.json({
+          id: opportunity.id,
+          lastFollowUpAt: '2026-12-27T10:00:00Z',
+          followUpDueAt: '2027-01-03T10:00:00Z',
+          version: 9,
+        });
+      return Response.json({ items: [opportunity] });
+    });
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+    await api.getJobs();
+
+    const followedUp = await api.recordFollowUp(opportunity.id);
+    await api.moveJob(opportunity.id, 'applied').catch(() => undefined);
+
+    expect(followedUp).toEqual({
+      lastFollowUpAt: '2026-12-27T10:00:00Z',
+      followUpDueAt: '2027-01-03T10:00:00Z',
+    });
+    const post = calls.find((call) => call.url.endsWith('/follow-ups'))!;
+    expect(post.init?.method).toBe('POST');
+    expect(post.url).toBe(`http://api/v1/opportunities/${opportunity.id}/follow-ups`);
+    const move = calls.find((call) => call.url.endsWith('/transitions'))!;
+    expect(JSON.parse(move.init!.body as string).version).toBe(9);
   });
 
   it('turns a refusal into a FunnelApiError with the problem details', async () => {

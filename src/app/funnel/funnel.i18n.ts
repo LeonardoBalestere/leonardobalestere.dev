@@ -26,10 +26,11 @@ const pt = {
     pendingTerms: (n: number) => `${n} ${n === 1 ? 'termo' : 'termos'} para curar`,
     curation: 'Curadoria',
     reminders: 'Lembretes',
+    remindersHint: (days: number) => `Prazos do funil: follow-up depois de ${days} dias`,
     newJob: '+ Nova vaga',
     soon: 'Em breve',
     lateAlert: (n: number, days: number) =>
-      `${n} ${n === 1 ? 'vaga aplicada' : 'vagas aplicadas'} há mais de ${days} dias sem retorno.`,
+      `${n} ${n === 1 ? 'vaga pede' : 'vagas pedem'} follow-up: ${days} dias ou mais sem notícia.`,
     nextEmail: (date: string) => `Próximo e-mail de lembrete: ${date}.`,
     highlight: 'Destacar no kanban',
     tabsLabel: 'Seções do funil',
@@ -92,6 +93,11 @@ const pt = {
     refused: (company: string, reason: string) =>
       `${company}: o funil recusou a mudança${reason ? `: ${reason}` : '.'}`,
     moveFailed: (company: string) => `${company}: não foi possível mudar o status. Tente de novo.`,
+    followedUp: (company: string) => `${company}: follow-up registrado.`,
+    followUpRefused: (company: string, reason: string) =>
+      `${company}: o funil recusou o follow-up${reason ? `: ${reason}` : '.'}`,
+    followUpFailed: (company: string) =>
+      `${company}: não foi possível registrar o follow-up. Tente de novo.`,
   },
   job: {
     id: (id: string) => `// vaga #${id.slice(0, 8)}`,
@@ -109,6 +115,11 @@ const pt = {
     salary: 'Salário',
     publishedAt: 'Publicada em',
     appliedAt: 'Aplicada em',
+    lastFollowUp: 'Último follow-up',
+    followUpDue: 'Pede follow-up desde',
+    nextFollowUp: 'Próximo follow-up',
+    followUp: 'Fiz follow-up',
+    followUpHint: 'Registra que você cobrou a empresa e reinicia o prazo de follow-up.',
     terms: 'Termos',
     history: '// histórico',
     notes: '// notas',
@@ -183,6 +194,39 @@ const pt = {
     hybrid: 'Híbrido',
     onSite: 'Presencial',
   } satisfies Record<WorkMode, string>,
+  reminders: {
+    title: 'Lembretes',
+    hint: 'Os prazos que o funil usa para pedir follow-up e para descartar vagas sem resposta.',
+    readOnly: 'Os prazos da demonstração. Entre para mudar os seus.',
+    fields: {
+      followUpDays: 'Pedir follow-up depois de',
+      noResponseDays: 'Descartar sem resposta depois de',
+    },
+    help: {
+      followUpDays:
+        'Dias sem notícia de uma vaga aplicada ou em entrevista; um follow-up reinicia a contagem.',
+      noResponseDays:
+        'Dias de uma vaga aplicada sem nenhuma mudança de status; você pode reabri-la depois.',
+    },
+    days: 'dias',
+    invalid: (min: number, max: number) => `Um número inteiro de ${min} a ${max}.`,
+    loading: 'Carregando os prazos…',
+    loadFailed: 'Não foi possível ler os prazos.',
+    retry: 'Tentar de novo',
+    save: 'Salvar',
+    saving: 'Salvando…',
+    cancel: 'Cancelar',
+    close: 'Fechar',
+    saveFailed: 'Não foi possível salvar os prazos. Tente de novo.',
+    processTitle: 'Processar prazos agora',
+    processHint: 'Descarta as vagas aplicadas que passaram do prazo sem resposta.',
+    process: 'Processar',
+    processed: (n: number) =>
+      n === 0
+        ? 'Nenhuma vaga passou do prazo.'
+        : `${n} ${n === 1 ? 'vaga descartada' : 'vagas descartadas'} por falta de resposta.`,
+    processFailed: 'Não foi possível processar os prazos. Tente de novo.',
+  },
   newPosting: {
     title: 'Nova vaga',
     hint: 'Entra em Vou aplicar, sem nota de fit.',
@@ -248,10 +292,11 @@ const en: FunnelText = {
     pendingTerms: (n) => `${n} ${n === 1 ? 'term' : 'terms'} to review`,
     curation: 'Curation',
     reminders: 'Reminders',
+    remindersHint: (days) => `Funnel periods: follow-up after ${days} days`,
     newJob: '+ New job',
     soon: 'Coming soon',
     lateAlert: (n, days) =>
-      `${n} ${n === 1 ? 'application' : 'applications'} with no reply for more than ${days} days.`,
+      `${n} ${n === 1 ? 'job is' : 'jobs are'} due for a follow-up: ${days} days or more with no news.`,
     nextEmail: (date) => `Next reminder email: ${date}.`,
     highlight: 'Highlight on the board',
     tabsLabel: 'Funnel sections',
@@ -314,6 +359,10 @@ const en: FunnelText = {
     refused: (company, reason) =>
       `${company}: the funnel refused the change${reason ? `: ${reason}` : '.'}`,
     moveFailed: (company) => `${company}: couldn't change the status. Try again.`,
+    followedUp: (company) => `${company}: follow-up recorded.`,
+    followUpRefused: (company, reason) =>
+      `${company}: the funnel refused the follow-up${reason ? `: ${reason}` : '.'}`,
+    followUpFailed: (company) => `${company}: couldn't record the follow-up. Try again.`,
   },
   job: {
     id: (id) => `// job #${id.slice(0, 8)}`,
@@ -331,6 +380,11 @@ const en: FunnelText = {
     salary: 'Salary',
     publishedAt: 'Published on',
     appliedAt: 'Applied on',
+    lastFollowUp: 'Last follow-up',
+    followUpDue: 'Due for a follow-up since',
+    nextFollowUp: 'Next follow-up',
+    followUp: 'I followed up',
+    followUpHint: 'Records that you asked the company for news and restarts the follow-up period.',
     terms: 'Terms',
     history: '// history',
     notes: '// notes',
@@ -404,6 +458,39 @@ const en: FunnelText = {
     remote: 'Remote',
     hybrid: 'Hybrid',
     onSite: 'On-site',
+  },
+  reminders: {
+    title: 'Reminders',
+    hint: 'The periods the funnel uses to ask for a follow-up and to discard jobs with no response.',
+    readOnly: "The demonstration's periods. Sign in to change yours.",
+    fields: {
+      followUpDays: 'Ask for a follow-up after',
+      noResponseDays: 'Discard with no response after',
+    },
+    help: {
+      followUpDays:
+        'Days with no news on an applied or interviewing job; a follow-up restarts the count.',
+      noResponseDays:
+        'Days an applied job goes without any status change; you can reopen it later.',
+    },
+    days: 'days',
+    invalid: (min, max) => `A whole number from ${min} to ${max}.`,
+    loading: 'Loading the periods…',
+    loadFailed: "Couldn't read the periods.",
+    retry: 'Try again',
+    save: 'Save',
+    saving: 'Saving…',
+    cancel: 'Cancel',
+    close: 'Close',
+    saveFailed: "Couldn't save the periods. Try again.",
+    processTitle: 'Process deadlines now',
+    processHint: 'Discards the applied jobs that went past the period with no response.',
+    process: 'Process',
+    processed: (n) =>
+      n === 0
+        ? 'No job went past the period.'
+        : `${n} ${n === 1 ? 'job' : 'jobs'} discarded for no response.`,
+    processFailed: "Couldn't process the deadlines. Try again.",
   },
   newPosting: {
     title: 'New job',

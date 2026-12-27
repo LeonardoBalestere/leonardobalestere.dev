@@ -10,7 +10,7 @@
       "get": {
         "tags": ["Opportunities"],
         "summary": "Lists the tenant's opportunities, with the count per status",
-        "description": "Filters combine: an opportunity matches when it is in one of the given statuses, in one of the given work modes, and contains the search text in its title, company, location or one of its terms. The counts per status apply every filter except the status filter.",
+        "description": "Filters combine: an opportunity matches when it is in one of the given statuses, in one of the given work modes, and contains the search text in its title, company, location or one of its terms. The counts per status apply every filter except the status filter. Each opportunity in Applied or Interview says when it is due for a follow-up under the tenant's follow-up period, and whether it is due now.",
         "operationId": "ListOpportunities",
         "parameters": [
           {
@@ -303,6 +303,138 @@
           }
         }
       }
+    },
+    "/v1/opportunities/{id}/follow-ups": {
+      "post": {
+        "tags": ["Opportunities"],
+        "summary": "Records that the owner asked the company for a response",
+        "description": "An opportunity in Applied or Interview is due for a follow-up once the follow-up period of the reminder settings has passed since the later of entering that status and the last follow-up. Recording a follow-up restarts the period; it is not a transition and needs no version. Any other status answers 422.",
+        "operationId": "RecordOpportunityFollowUp",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowedUpOpportunity"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reminder-settings": {
+      "get": {
+        "tags": ["Reminder settings"],
+        "summary": "Reads the tenant's reminder settings",
+        "description": "A tenant that never changed its settings has the defaults. The demonstration has settings of its own, which are read-only.",
+        "operationId": "GetReminderSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderSettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Reminder settings"],
+        "summary": "Replaces the tenant's reminder settings",
+        "description": "The settings are replaced as a whole. Each period is a whole number of days from 1 to 365. The follow-up period applies at once: the opportunity list says which opportunities are due under the new period.",
+        "operationId": "ReplaceReminderSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceReminderSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deadlines": {
+      "post": {
+        "tags": ["Reminder settings"],
+        "summary": "Discards the opportunities that got no response within the no-response period",
+        "description": "Every opportunity that stayed in Applied for the no-response period of the reminder settings without any transition is discarded with reason NoResponse, in a transition whose actor is System. A follow-up is not a transition and does not postpone it. Processing again discards nothing more. The owner can reopen a discarded opportunity as usual, which returns it to Applied. The scheduled reminders call this before listing who is due; the owner can call it at any time. The demonstration's deadlines are never processed.",
+        "operationId": "ProcessDeadlines",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessedDeadlines"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -355,6 +487,33 @@
           "Duplicate",
           null
         ]
+      },
+      "FollowedUpOpportunity": {
+        "required": ["id", "lastFollowUpAt", "followUpDueAt", "version"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The opportunity's id.",
+            "format": "uuid"
+          },
+          "lastFollowUpAt": {
+            "type": "string",
+            "description": "When this follow-up was recorded.",
+            "format": "date-time"
+          },
+          "followUpDueAt": {
+            "type": "string",
+            "description": "When it is due for a follow-up again, a Follow-up Period after this one.",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The opportunity's version after the follow-up.",
+            "format": "int32"
+          }
+        },
+        "description": "Where an Opportunity stands after a Follow-up."
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -436,6 +595,8 @@
           "origin",
           "terms",
           "postingVersion",
+          "statusEnteredAt",
+          "followUpDue",
           "createdAt",
           "updatedAt",
           "version"
@@ -519,6 +680,25 @@
             "type": ["null", "string"],
             "format": "date-time"
           },
+          "lastFollowUpAt": {
+            "type": ["null", "string"],
+            "description": "When the owner last recorded a Follow-up.",
+            "format": "date-time"
+          },
+          "statusEnteredAt": {
+            "type": "string",
+            "description": "When the Opportunity entered its current Status; a Correction keeps the time the Status\nwas first reached.",
+            "format": "date-time"
+          },
+          "followUpDueAt": {
+            "type": ["null", "string"],
+            "description": "When the Opportunity is, or becomes, due for a Follow-up: the Follow-up Period after the\nlater of entering its Status and the last Follow-up. Null outside Applied and Interview.",
+            "format": "date-time"
+          },
+          "followUpDue": {
+            "type": "boolean",
+            "description": "Whether the Opportunity is due for a Follow-up now, which it stays since DateTimeOffset? OpportunitySummary.FollowUpDueAt."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -559,6 +739,21 @@
             "type": ["null", "string"]
           }
         }
+      },
+      "ProcessedDeadlines": {
+        "required": ["discarded"],
+        "type": "object",
+        "properties": {
+          "discarded": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the opportunities discarded for lack of response in this run."
+          }
+        },
+        "description": "What processing the deadlines did."
       },
       "RegisteredOpportunity": {
         "required": ["id", "postingId"],
@@ -638,6 +833,23 @@
         },
         "description": "A Job Posting to register, with the fields its Posting Snapshot copies. Optional text left out\nor null is empty. The posting's id is not among them: it is derived from the link."
       },
+      "ReminderSettingsView": {
+        "required": ["followUpDays", "noResponseDays"],
+        "type": "object",
+        "properties": {
+          "followUpDays": {
+            "type": "integer",
+            "description": "The Follow-up Period: days without news after which an Applied or Interview opportunity is due for a follow-up.",
+            "format": "int32"
+          },
+          "noResponseDays": {
+            "type": "integer",
+            "description": "The No-response Period: days an Applied opportunity may stay without any transition before it is discarded for lack of response.",
+            "format": "int32"
+          }
+        },
+        "description": "A tenant's Reminder Settings."
+      },
       "ReplaceNotesRequest": {
         "required": ["notes"],
         "type": "object",
@@ -648,15 +860,43 @@
         },
         "description": "The text that replaces an opportunity's notes."
       },
+      "ReplaceReminderSettingsRequest": {
+        "required": ["followUpDays", "noResponseDays"],
+        "type": "object",
+        "properties": {
+          "followUpDays": {
+            "type": ["null", "integer"],
+            "description": "The follow-up period: days without news after which an Applied or Interview opportunity is due for a follow-up.",
+            "format": "int32"
+          },
+          "noResponseDays": {
+            "type": ["null", "integer"],
+            "description": "The no-response period: days an Applied opportunity may stay without any transition before processing the deadlines discards it.",
+            "format": "int32"
+          }
+        },
+        "description": "The reminder settings that replace the tenant's."
+      },
       "StatusChangedOpportunity": {
-        "required": ["id", "status", "discardReason", "appliedAt", "version"],
+        "required": [
+          "id",
+          "status",
+          "discardReason",
+          "appliedAt",
+          "statusEnteredAt",
+          "followUpDueAt",
+          "followUpDue",
+          "version"
+        ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
+            "description": "The opportunity's id.",
             "format": "uuid"
           },
           "status": {
+            "description": "Its status now.",
             "$ref": "#/components/schemas/OpportunityStatus"
           },
           "discardReason": {
@@ -665,16 +905,33 @@
                 "type": "null"
               },
               {
+                "description": "Why it was discarded, when it is.",
                 "$ref": "#/components/schemas/DiscardReason"
               }
             ]
           },
           "appliedAt": {
             "type": ["null", "string"],
+            "description": "When it first reached Applied or a later status, unless a correction cleared it.",
             "format": "date-time"
+          },
+          "statusEnteredAt": {
+            "type": "string",
+            "description": "When it entered its status; a correction keeps the time the status was first reached.",
+            "format": "date-time"
+          },
+          "followUpDueAt": {
+            "type": ["null", "string"],
+            "description": "When it is or becomes due for a follow-up; null outside Applied and Interview.",
+            "format": "date-time"
+          },
+          "followUpDue": {
+            "type": "boolean",
+            "description": "Whether it is due for a follow-up now."
           },
           "version": {
             "type": "integer",
+            "description": "Its version after the change.",
             "format": "int32"
           }
         },
@@ -775,6 +1032,9 @@
   "tags": [
     {
       "name": "Opportunities"
+    },
+    {
+      "name": "Reminder settings"
     }
   ]
 }

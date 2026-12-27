@@ -20,7 +20,12 @@
           <span class="badge">{{ summary.lastRun.pendingTerms }}</span>
         }
       </button>
-      <button type="button" class="btn btn-ghost btn-sm" disabled [title]="t().workspace.soon">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        [title]="t().workspace.remindersHint(store.returnDays())"
+        (click)="editingReminders.set(true)"
+      >
         ⚙ {{ t().workspace.reminders }}
       </button>
       @if (session.signedIn) {
@@ -76,6 +81,10 @@
     <router-outlet />
   }
 </main>
+
+@if (editingReminders()) {
+  <app-reminder-settings-dialog (closed)="editingReminders.set(false)" />
+}
 
 @if (adding()) {
   <app-new-posting-dialog (registered)="showRegistered($event)" (closed)="adding.set(false)" />

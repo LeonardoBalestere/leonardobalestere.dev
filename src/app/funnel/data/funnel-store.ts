@@ -6,6 +6,8 @@ import {
   ListQuery,
   NewPosting,
   Registration,
+  ReminderSettings,
+  ReminderSettingsSave,
   Stage,
   Transition,
 } from '../funnel.models';
@@ -35,6 +37,20 @@ export type MoveOutcome =
   | { kind: 'sessionEnded' }
   /** Outra recusa ou falha de rede; o card voltou. */
   | { kind: 'failed' };
+
+/** Como terminou o registro de um Follow-up. */
+export type FollowUpOutcome =
+  | { kind: 'recorded' }
+  /** 422: a Opportunity não está em Applied nem Interview. */
+  | { kind: 'refused'; reason: string }
+  | { kind: 'sessionEnded' }
+  | { kind: 'failed' };
+
+/** Como terminou salvar os prazos; `failed` é recusa ou falha de rede. */
+export type SettingsOutcome = ReminderSettingsSave | { kind: 'failed' };
+
+/** Como terminou o processamento dos prazos. */
+export type DeadlinesOutcome = { kind: 'processed'; discarded: number } | { kind: 'failed' };
 
 /** Por que o quadro não carregou: 429 (limite da demonstração) ou a API não respondeu. */
 export type LoadError =
@@ -80,14 +96,19 @@ export class FunnelStore {
   readonly notes = signal<Readonly<Record<string, NotesState>>>({});
   /** Histórico por Opportunity; ausente enquanto ninguém a abriu. */
   readonly histories = signal<Readonly<Record<string, HistoryState>>>({});
-  /** Destaca no kanban as vagas aplicadas sem retorno. */
+  /** Destaca no kanban as vagas que pedem Follow-up. */
   readonly highlightLate = signal(false);
 
-  readonly returnDays = computed(() => this.summary()?.reminders.returnDays ?? 7);
+  /** Os prazos do Tenant; nulos enquanto não chegam (ou se a leitura falhou). */
+  readonly reminderSettings = signal<ReminderSettings | null>(null);
 
-  readonly lateJobs = computed(() =>
-    this.jobs().filter((job) => job.stage === 'applied' && daysInStage(job) > this.returnDays()),
+  /** O Follow-up Period de verdade; o do resumo de exemplo só até os prazos chegarem. */
+  readonly returnDays = computed(
+    () => this.reminderSettings()?.followUpDays ?? this.summary()?.reminders.returnDays ?? 7,
   );
+
+  /** As que pedem Follow-up, pela regra do Funnel (a API diz quais). */
+  readonly lateJobs = computed(() => this.jobs().filter((job) => job.followUpDue));
 
   readonly newJobsCount = computed(() => this.jobs().filter((job) => job.stage === 'new').length);
 
@@ -103,6 +124,7 @@ export class FunnelStore {
         this.jobs.set(jobs);
         this.summary.set(summary);
         this.loadError.set(null);
+        void this.loadReminderSettings();
       },
       (error: unknown) => {
         this.loading = undefined;
@@ -166,12 +188,71 @@ export class FunnelStore {
       getSummary: guard(api.getSummary),
       moveJob: guard(api.moveJob),
       saveNotes: guard(api.saveNotes),
+      recordFollowUp: guard(api.recordFollowUp),
       registerPosting: guard(api.registerPosting),
+      getReminderSettings: guard(api.getReminderSettings),
+      saveReminderSettings: guard(api.saveReminderSettings),
+      processDeadlines: guard(api.processDeadlines),
     };
   }
 
+  /** Lê os prazos; se falhar, o quadro segue e a tela de prazos oferece tentar de novo. */
+  async loadReminderSettings(): Promise<boolean> {
+    try {
+      this.reminderSettings.set(await this.api.getReminderSettings());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Salva os dois prazos e relê a lista, porque quem pede follow-up muda junto. */
+  async saveReminderSettings(settings: ReminderSettings): Promise<SettingsOutcome> {
+    let result: ReminderSettingsSave;
+    try {
+      result = await this.api.saveReminderSettings(settings);
+    } catch {
+      return { kind: 'failed' };
+    }
+    if (result.kind === 'saved') {
+      this.reminderSettings.set(result.settings);
+      await this.reload().catch(() => undefined);
+    }
+    return result;
+  }
+
+  /** Descarta agora as vagas sem resposta no prazo e relê a lista se alguma saiu. */
+  async processDeadlines(): Promise<DeadlinesOutcome> {
+    try {
+      const discarded = await this.api.processDeadlines();
+      if (discarded.length) await this.reload().catch(() => undefined);
+      return { kind: 'processed', discarded: discarded.length };
+    } catch {
+      return { kind: 'failed' };
+    }
+  }
+
   isLate(job: Job): boolean {
-    return job.stage === 'applied' && daysInStage(job) > this.returnDays();
+    return job.followUpDue;
+  }
+
+  /** Registra que o dono cobrou a empresa: o card deixa de pedir Follow-up, sem recarregar. */
+  async followUp(id: string): Promise<FollowUpOutcome> {
+    try {
+      const followedUp = await this.api.recordFollowUp(id);
+      const current = this.jobs().find((job) => job.id === id);
+      if (current) {
+        this.replace({
+          ...current,
+          followUpDue: Date.parse(followedUp.followUpDueAt) <= Date.now(),
+          followUpDueAt: followedUp.followUpDueAt,
+          lastFollowUpAt: followedUp.lastFollowUpAt,
+        });
+      }
+      return { kind: 'recorded' };
+    } catch (error) {
+      return writeRefusal(error, this.owner);
+    }
   }
 
   /**
@@ -191,6 +272,9 @@ export class FunnelStore {
       history: [...before.history, { stage, at }],
       discardReason: stage === 'discarded' ? reason : undefined,
       nextInterview: stage === 'interview' ? before.nextInterview : undefined,
+      // Entrar num Status reinicia o prazo ou o encerra; a resposta da API diz como ficou.
+      followUpDue: false,
+      followUpDueAt: undefined,
     });
     try {
       const moved = await this.api.moveJob(id, stage, reason);
@@ -205,11 +289,7 @@ export class FunnelStore {
         return { kind: 'changedElsewhere' };
       }
       this.replace(before);
-      if (status === 401 && this.owner) return { kind: 'sessionEnded' };
-      if (status === 422 && error instanceof FunnelApiError) {
-        return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
-      }
-      return { kind: 'failed' };
+      return writeRefusal(error, this.owner);
     }
   }
 
@@ -273,10 +353,31 @@ export class FunnelStore {
   }
 }
 
-/** O card como a API respondeu: Status, Discard Reason e data de aplicação. */
+/**
+ * Traduz o erro de uma escrita: 401 do dono encerra a sessão, 422 é uma regra do funil que
+ * recusou (com o motivo da API) e o resto é falha.
+ */
+function writeRefusal(
+  error: unknown,
+  owner: boolean,
+): { kind: 'sessionEnded' } | { kind: 'refused'; reason: string } | { kind: 'failed' } {
+  if (!(error instanceof FunnelApiError)) return { kind: 'failed' };
+  if (error.status === 401 && owner) return { kind: 'sessionEnded' };
+  if (error.status === 422) {
+    return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
+  }
+  return { kind: 'failed' };
+}
+
+/**
+ * O card como a API respondeu: Status, Discard Reason, data de aplicação e Follow-up (só o Funnel
+ * sabe quando volta a pedir um: uma Correction conta da primeira entrada no Status).
+ */
 function withAnswer(job: Job, moved: MovedJob): Job {
   const history = job.history.map((step, index) =>
-    index === job.history.length - 1 ? { ...step, stage: moved.stage } : step,
+    index === job.history.length - 1
+      ? { stage: moved.stage, at: moved.statusEnteredAt ?? step.at }
+      : step,
   );
   if (moved.appliedAt && !history.some((step) => step.stage === 'applied')) {
     history.push({ stage: 'applied', at: moved.appliedAt });
@@ -288,5 +389,7 @@ function withAnswer(job: Job, moved: MovedJob): Job {
     discardReason: moved.discardReason,
     appliedAt: moved.appliedAt,
     history,
+    followUpDue: moved.followUpDue ?? false,
+    followUpDueAt: moved.followUpDueAt,
   };
 }
