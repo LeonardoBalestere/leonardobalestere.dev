@@ -6,6 +6,7 @@ import {
   output,
   signal,
   viewChild,
+  OnInit,
 } from '@angular/core';
 import { FunnelStore } from '../data/funnel-store';
 import { REMINDER_PERIOD_DAYS, ReminderSettings } from '../funnel.models';
@@ -181,7 +182,7 @@ type Field = keyof ReminderSettings;
     }
   `,
 })
-export class ReminderSettingsDialog {
+export class ReminderSettingsDialog implements OnInit {
   readonly closed = output<void>();
 
   private readonly store = inject(FunnelStore);
@@ -201,6 +202,9 @@ export class ReminderSettingsDialog {
 
   constructor() {
     afterNextRender(() => this.dialog().nativeElement.showModal());
+  }
+
+  ngOnInit(): void {
     if (!this.settings()) void this.retry();
   }
 
