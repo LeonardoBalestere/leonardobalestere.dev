@@ -4,10 +4,11 @@ import { FunnelStore } from '../data/funnel-store';
 import { injectFunnelText } from '../funnel.i18n';
 import { FunnelSession } from '../data/funnel-session';
 import { NewPostingDialog } from './new-posting-dialog';
+import { ReminderSettingsDialog } from './reminder-settings-dialog';
 
 @Component({
   selector: 'app-workspace',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, NewPostingDialog],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, NewPostingDialog, ReminderSettingsDialog],
   templateUrl: './workspace.html',
   styleUrl: './workspace.scss',
 })
@@ -18,6 +19,8 @@ export class Workspace {
   protected readonly session = inject(FunnelSession);
   /** O formulário de nova vaga está aberto. */
   protected readonly adding = signal(false);
+  /** A tela de prazos (lembretes) está aberta. */
+  protected readonly editingReminders = signal(false);
 
   protected readonly today = computed(() =>
     new Intl.DateTimeFormat(this.t().locale, {

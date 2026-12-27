@@ -6,6 +6,8 @@ import {
   ListQuery,
   NewPosting,
   Registration,
+  ReminderSettings,
+  ReminderSettingsSave,
   Stage,
   Transition,
 } from '../funnel.models';
@@ -43,6 +45,12 @@ export type FollowUpOutcome =
   | { kind: 'refused'; reason: string }
   | { kind: 'sessionEnded' }
   | { kind: 'failed' };
+
+/** Como terminou salvar os prazos; `failed` é recusa ou falha de rede. */
+export type SettingsOutcome = ReminderSettingsSave | { kind: 'failed' };
+
+/** Como terminou o processamento dos prazos. */
+export type DeadlinesOutcome = { kind: 'processed'; discarded: number } | { kind: 'failed' };
 
 /** Por que o quadro não carregou: 429 (limite da demonstração) ou a API não respondeu. */
 export type LoadError =
@@ -91,7 +99,13 @@ export class FunnelStore {
   /** Destaca no kanban as vagas que pedem Follow-up. */
   readonly highlightLate = signal(false);
 
-  readonly returnDays = computed(() => this.summary()?.reminders.returnDays ?? 7);
+  /** Os prazos do Tenant; nulos enquanto não chegam (ou se a leitura falhou). */
+  readonly reminderSettings = signal<ReminderSettings | null>(null);
+
+  /** O Follow-up Period de verdade; o do resumo de exemplo só até os prazos chegarem. */
+  readonly returnDays = computed(
+    () => this.reminderSettings()?.followUpDays ?? this.summary()?.reminders.returnDays ?? 7,
+  );
 
   /** As que pedem Follow-up, pela regra do Funnel (a API diz quais). */
   readonly lateJobs = computed(() => this.jobs().filter((job) => job.followUpDue));
@@ -110,6 +124,7 @@ export class FunnelStore {
         this.jobs.set(jobs);
         this.summary.set(summary);
         this.loadError.set(null);
+        void this.loadReminderSettings();
       },
       (error: unknown) => {
         this.loading = undefined;
@@ -175,7 +190,46 @@ export class FunnelStore {
       saveNotes: guard(api.saveNotes),
       recordFollowUp: guard(api.recordFollowUp),
       registerPosting: guard(api.registerPosting),
+      getReminderSettings: guard(api.getReminderSettings),
+      saveReminderSettings: guard(api.saveReminderSettings),
+      processDeadlines: guard(api.processDeadlines),
     };
+  }
+
+  /** Lê os prazos; se falhar, o quadro segue e a tela de prazos oferece tentar de novo. */
+  async loadReminderSettings(): Promise<boolean> {
+    try {
+      this.reminderSettings.set(await this.api.getReminderSettings());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Salva os dois prazos e relê a lista, porque quem pede follow-up muda junto. */
+  async saveReminderSettings(settings: ReminderSettings): Promise<SettingsOutcome> {
+    let result: ReminderSettingsSave;
+    try {
+      result = await this.api.saveReminderSettings(settings);
+    } catch {
+      return { kind: 'failed' };
+    }
+    if (result.kind === 'saved') {
+      this.reminderSettings.set(result.settings);
+      await this.reload().catch(() => undefined);
+    }
+    return result;
+  }
+
+  /** Descarta agora as vagas sem resposta no prazo e relê a lista se alguma saiu. */
+  async processDeadlines(): Promise<DeadlinesOutcome> {
+    try {
+      const discarded = await this.api.processDeadlines();
+      if (discarded.length) await this.reload().catch(() => undefined);
+      return { kind: 'processed', discarded: discarded.length };
+    } catch {
+      return { kind: 'failed' };
+    }
   }
 
   isLate(job: Job): boolean {

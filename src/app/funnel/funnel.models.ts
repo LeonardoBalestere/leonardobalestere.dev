@@ -70,6 +70,22 @@ export type Registration =
   | { kind: 'existing'; id: string }
   | { kind: 'invalid'; errors: Partial<Record<keyof NewPosting, string[]>> };
 
+/** Os prazos do dono, em dias (Reminder Settings no Funnel). */
+export interface ReminderSettings {
+  /** Follow-up Period: dias sem notícia até uma vaga em Applied ou Interview pedir follow-up. */
+  followUpDays: number;
+  /** No-response Period: dias em Applied sem nenhuma Transition até o Funnel descartar a vaga. */
+  noResponseDays: number;
+}
+
+/** Os limites que a API aceita para cada prazo. */
+export const REMINDER_PERIOD_DAYS = { min: 1, max: 365 } as const;
+
+/** O que a API respondeu ao salvar os prazos: os salvos ou os erros por campo. */
+export type ReminderSettingsSave =
+  | { kind: 'saved'; settings: ReminderSettings }
+  | { kind: 'invalid'; errors: Partial<Record<keyof ReminderSettings, string[]>> };
+
 export type InterviewKind = 'technical' | 'culture' | 'hr';
 
 export const COVERAGE_LEVELS = ['has', 'partial', 'toConfirm', 'gap'] as const;

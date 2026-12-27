@@ -7,6 +7,8 @@ import {
   NewPosting,
   Origin,
   Registration,
+  ReminderSettings,
+  ReminderSettingsSave,
   Stage,
   Transition,
   WorkMode,
@@ -58,6 +60,12 @@ export interface FunnelApi {
   saveNotes(id: string, notes: string): Promise<void>;
   /** Registra que o dono cobrou a empresa; 422 fora de Applied e Interview. */
   recordFollowUp(id: string): Promise<FollowedUpJob>;
+  /** Os prazos do Tenant; a demonstração tem os seus, só leitura. */
+  getReminderSettings(): Promise<ReminderSettings>;
+  /** Troca os dois prazos de uma vez; valores fora do limite voltam como `invalid`. */
+  saveReminderSettings(settings: ReminderSettings): Promise<ReminderSettingsSave>;
+  /** Descarta por falta de resposta as vagas vencidas (regra 7); responde quais descartou. */
+  processDeadlines(): Promise<string[]>;
   /** Provisório: só o dono adiciona uma vaga à mão (ver HttpFunnelApi.registerPosting). */
   registerPosting(posting: NewPosting): Promise<Registration>;
 }
@@ -219,6 +227,32 @@ export class HttpFunnelApi implements FunnelApi {
       lastFollowUpAt: followedUp.lastFollowUpAt,
       followUpDueAt: followedUp.followUpDueAt,
     };
+  }
+
+  getReminderSettings(): Promise<ReminderSettings> {
+    return this.request<Schemas['ReminderSettingsView']>('GET', '/v1/reminder-settings');
+  }
+
+  async saveReminderSettings(settings: ReminderSettings): Promise<ReminderSettingsSave> {
+    const body: Schemas['ReplaceReminderSettingsRequest'] = settings;
+    try {
+      const saved = await this.request<Schemas['ReminderSettingsView']>(
+        'PUT',
+        '/v1/reminder-settings',
+        body,
+      );
+      return { kind: 'saved', settings: saved };
+    } catch (error) {
+      if (error instanceof FunnelApiError && error.status === 400 && error.problem?.errors) {
+        return { kind: 'invalid', errors: error.problem.errors };
+      }
+      throw error;
+    }
+  }
+
+  async processDeadlines(): Promise<string[]> {
+    const processed = await this.request<Schemas['ProcessedDeadlines']>('POST', '/v1/deadlines');
+    return processed.discarded;
   }
 
   /**

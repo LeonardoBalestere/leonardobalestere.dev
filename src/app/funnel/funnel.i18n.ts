@@ -26,6 +26,7 @@ const pt = {
     pendingTerms: (n: number) => `${n} ${n === 1 ? 'termo' : 'termos'} para curar`,
     curation: 'Curadoria',
     reminders: 'Lembretes',
+    remindersHint: (days: number) => `Prazos do funil: follow-up depois de ${days} dias`,
     newJob: '+ Nova vaga',
     soon: 'Em breve',
     lateAlert: (n: number, days: number) =>
@@ -193,6 +194,39 @@ const pt = {
     hybrid: 'Híbrido',
     onSite: 'Presencial',
   } satisfies Record<WorkMode, string>,
+  reminders: {
+    title: 'Lembretes',
+    hint: 'Os prazos que o funil usa para pedir follow-up e para descartar vagas sem resposta.',
+    readOnly: 'Os prazos da demonstração. Entre para mudar os seus.',
+    fields: {
+      followUpDays: 'Pedir follow-up depois de',
+      noResponseDays: 'Descartar sem resposta depois de',
+    },
+    help: {
+      followUpDays:
+        'Dias sem notícia de uma vaga aplicada ou em entrevista; um follow-up reinicia a contagem.',
+      noResponseDays:
+        'Dias de uma vaga aplicada sem nenhuma mudança de status; você pode reabri-la depois.',
+    },
+    days: 'dias',
+    invalid: (min: number, max: number) => `Um número inteiro de ${min} a ${max}.`,
+    loading: 'Carregando os prazos…',
+    loadFailed: 'Não foi possível ler os prazos.',
+    retry: 'Tentar de novo',
+    save: 'Salvar',
+    saving: 'Salvando…',
+    cancel: 'Cancelar',
+    close: 'Fechar',
+    saveFailed: 'Não foi possível salvar os prazos. Tente de novo.',
+    processTitle: 'Processar prazos agora',
+    processHint: 'Descarta as vagas aplicadas que passaram do prazo sem resposta.',
+    process: 'Processar',
+    processed: (n: number) =>
+      n === 0
+        ? 'Nenhuma vaga passou do prazo.'
+        : `${n} ${n === 1 ? 'vaga descartada' : 'vagas descartadas'} por falta de resposta.`,
+    processFailed: 'Não foi possível processar os prazos. Tente de novo.',
+  },
   newPosting: {
     title: 'Nova vaga',
     hint: 'Entra em Vou aplicar, sem nota de fit.',
@@ -258,6 +292,7 @@ const en: FunnelText = {
     pendingTerms: (n) => `${n} ${n === 1 ? 'term' : 'terms'} to review`,
     curation: 'Curation',
     reminders: 'Reminders',
+    remindersHint: (days) => `Funnel periods: follow-up after ${days} days`,
     newJob: '+ New job',
     soon: 'Coming soon',
     lateAlert: (n, days) =>
@@ -423,6 +458,39 @@ const en: FunnelText = {
     remote: 'Remote',
     hybrid: 'Hybrid',
     onSite: 'On-site',
+  },
+  reminders: {
+    title: 'Reminders',
+    hint: 'The periods the funnel uses to ask for a follow-up and to discard jobs with no response.',
+    readOnly: "The demonstration's periods. Sign in to change yours.",
+    fields: {
+      followUpDays: 'Ask for a follow-up after',
+      noResponseDays: 'Discard with no response after',
+    },
+    help: {
+      followUpDays:
+        'Days with no news on an applied or interviewing job; a follow-up restarts the count.',
+      noResponseDays:
+        'Days an applied job goes without any status change; you can reopen it later.',
+    },
+    days: 'days',
+    invalid: (min, max) => `A whole number from ${min} to ${max}.`,
+    loading: 'Loading the periods…',
+    loadFailed: "Couldn't read the periods.",
+    retry: 'Try again',
+    save: 'Save',
+    saving: 'Saving…',
+    cancel: 'Cancel',
+    close: 'Close',
+    saveFailed: "Couldn't save the periods. Try again.",
+    processTitle: 'Process deadlines now',
+    processHint: 'Discards the applied jobs that went past the period with no response.',
+    process: 'Process',
+    processed: (n) =>
+      n === 0
+        ? 'No job went past the period.'
+        : `${n} ${n === 1 ? 'job' : 'jobs'} discarded for no response.`,
+    processFailed: "Couldn't process the deadlines. Try again.",
   },
   newPosting: {
     title: 'New job',
