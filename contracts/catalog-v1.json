@@ -155,10 +155,360 @@
           }
         }
       }
+    },
+    "/v1/taxonomy/suggestions": {
+      "get": {
+        "tags": ["Taxonomy"],
+        "summary": "Lists the spellings and channels waiting for a decision, the most carried first",
+        "description": "A spelling or channel is pending while no Term or Channel has it and the owner has not ignored it. Occurrences counts the postings carrying it now; the search agent's proposal, if any, comes with it.",
+        "operationId": "ListMappingSuggestions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingSuggestionList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taxonomy/suggestions/decision": {
+      "post": {
+        "tags": ["Taxonomy"],
+        "summary": "Approves a pending spelling or channel as new, maps it to an existing one, or ignores it",
+        "description": "Approve creates a Term or Channel named name, or the agent's proposed name, or the raw value; Map adds the raw value to targetId; Ignore keeps it from coming back. The postings carrying it are recataloged and announced with PostingRecataloged; a Term's change is announced with TaxonomyChanged. 404 when the raw value is not pending or the target does not exist; 409 when the name is already another Term's or Channel's.",
+        "operationId": "DecideMappingSuggestion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurationDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taxonomy/seed": {
+      "post": {
+        "tags": ["Taxonomy"],
+        "summary": "Makes every pending spelling a Term of its own, to start the Taxonomy from the terms already collected",
+        "description": "Spellings that mean one Term are merged afterwards. Running it again finds nothing pending and changes nothing.",
+        "operationId": "SeedTaxonomy",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taxonomy/terms": {
+      "get": {
+        "tags": ["Taxonomy"],
+        "summary": "Lists the Terms with their spellings, Coverage, Evidence and how many postings carry each",
+        "operationId": "ListTerms",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taxonomy/terms/{id}/coverage": {
+      "put": {
+        "tags": ["Taxonomy"],
+        "summary": "Records how the owner's résumé covers a Term, with the evidence",
+        "operationId": "SetTermCoverage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurationDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taxonomy/terms/{id}/merge": {
+      "post": {
+        "tags": ["Taxonomy"],
+        "summary": "Merges this Term into another: its spellings move there, its postings are recataloged, and it is removed",
+        "operationId": "MergeTerms",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeTermsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurationDone"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/taxonomy/channels": {
+      "get": {
+        "tags": ["Taxonomy"],
+        "summary": "Lists the Channels with their aliases",
+        "operationId": "ListChannels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelList"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ChannelList": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelListing"
+            }
+          }
+        }
+      },
+      "ChannelListing": {
+        "required": ["id", "name", "aliases"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Coverage": {
+        "enum": ["Have", "Partial", "Unconfirmed", "Gap"],
+        "description": "The standing of a Term in the owner's résumé."
+      },
+      "CoverageRequest": {
+        "required": ["coverage"],
+        "type": "object",
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "evidence": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "CuratedTerm": {
+        "required": [
+          "id",
+          "name",
+          "category",
+          "spellings",
+          "coverage",
+          "evidence",
+          "postings",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "spellings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "postings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A Term as the owner curates it, with how many postings carry it."
+      },
+      "CurationDone": {
+        "required": ["id", "recataloged"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": ["null", "string"]
+          },
+          "recataloged": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "The Term or Channel the decision made or changed, if any, and how many postings it recataloged."
+      },
       "DuplicateCandidateList": {
         "required": ["items"],
         "type": "object",
@@ -277,6 +627,18 @@
           }
         }
       },
+      "MappingSuggestionList": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingSuggestion"
+            }
+          }
+        }
+      },
       "MergedDuplicate": {
         "required": ["survivorPostingId", "aliasPostingId"],
         "type": "object",
@@ -290,9 +652,52 @@
         },
         "description": "The posting that survived the merge and the id that became its alias."
       },
+      "MergeTermsRequest": {
+        "required": ["intoTermId"],
+        "type": "object",
+        "properties": {
+          "intoTermId": {
+            "type": ["null", "string"],
+            "description": "The Term that survives."
+          }
+        }
+      },
       "Origin": {
         "enum": ["AutomatedSearch", "EmailAlert", "Manual"],
         "description": "The way a Job Posting entered the system."
+      },
+      "PendingSuggestion": {
+        "required": [
+          "kind",
+          "rawValue",
+          "occurrences",
+          "suggestedTargetId",
+          "suggestedTargetName",
+          "suggestedNewName"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SuggestionKind"
+          },
+          "rawValue": {
+            "type": "string"
+          },
+          "occurrences": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestedTargetId": {
+            "type": ["null", "string"]
+          },
+          "suggestedTargetName": {
+            "type": ["null", "string"]
+          },
+          "suggestedNewName": {
+            "type": ["null", "string"]
+          }
+        },
+        "description": "A pending raw value: the form it was first received in, the postings carrying it, and the\nsearch agent's proposal: an existing target, by id and name, or a new name."
       },
       "ProblemDetails": {
         "type": "object",
@@ -376,12 +781,86 @@
           "terms": {
             "type": ["null", "array"],
             "items": {
-              "type": "string"
+              "required": ["spelling"],
+              "type": "object",
+              "properties": {
+                "spelling": {
+                  "type": "string",
+                  "description": "As written in the posting, such as \".NET Core\" or \"dotnet core\"."
+                },
+                "requirementLevel": {
+                  "enum": ["Required", "NiceToHave", "Mentioned"],
+                  "type": ["null", "string"],
+                  "description": "Required, NiceToHave or Mentioned; Mentioned when left out."
+                }
+              },
+              "description": "A term as the posting states it."
             },
-            "description": "The canonical names of the posting's terms."
+            "description": "The skills and requirements the posting states, each with how much it asks for it. A\nspelling the taxonomy does not know waits for the owner's curation; stated twice, the\nstrongest level counts."
           }
         },
         "description": "A Job Posting to register. Optional text left out or null is empty."
+      },
+      "SeedResult": {
+        "required": ["termsCreated", "postingsRecataloged"],
+        "type": "object",
+        "properties": {
+          "termsCreated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "postingsRecataloged": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SuggestionAction": {
+        "enum": ["Approve", "Map", "Ignore"]
+      },
+      "SuggestionDecisionRequest": {
+        "required": ["kind", "rawValue", "action"],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SuggestionKind"
+          },
+          "rawValue": {
+            "type": ["null", "string"],
+            "description": "The pending spelling or channel, as listed."
+          },
+          "action": {
+            "$ref": "#/components/schemas/SuggestionAction"
+          },
+          "targetId": {
+            "type": ["null", "string"],
+            "description": "For Map: the Term's or Channel's id."
+          },
+          "name": {
+            "type": ["null", "string"],
+            "description": "For Approve: the new Term's or Channel's canonical name; the agent's proposal or the raw value when left out."
+          },
+          "category": {
+            "type": ["null", "string"],
+            "description": "For Approve of a Term: its category."
+          }
+        }
+      },
+      "SuggestionKind": {
+        "enum": ["Term", "Channel"],
+        "description": "Whether a Mapping Suggestion is about a Term's Spelling or a Channel."
+      },
+      "TermList": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CuratedTerm"
+            }
+          }
+        }
       },
       "WorkMode": {
         "enum": ["Remote", "Hybrid", "OnSite"],
@@ -395,6 +874,9 @@
     },
     {
       "name": "Duplicate candidates"
+    },
+    {
+      "name": "Taxonomy"
     }
   ]
 }

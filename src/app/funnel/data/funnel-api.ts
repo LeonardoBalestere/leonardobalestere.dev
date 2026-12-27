@@ -291,7 +291,7 @@ export class HttpFunnelApi implements FunnelApi {
       salaryText: posting.salaryText || null,
       channel: posting.channel || null,
       publishedAt: posting.publishedAt || null,
-      terms: posting.terms?.length ? posting.terms : null,
+      terms: posting.terms?.length ? posting.terms.map((spelling) => ({ spelling })) : null,
     };
     let status = 0;
     try {

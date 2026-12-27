@@ -78,10 +78,174 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/taxonomy/suggestions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the spellings and channels waiting for a decision, the most carried first
+     * @description A spelling or channel is pending while no Term or Channel has it and the owner has not ignored it. Occurrences counts the postings carrying it now; the search agent's proposal, if any, comes with it.
+     */
+    get: operations['ListMappingSuggestions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/taxonomy/suggestions/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approves a pending spelling or channel as new, maps it to an existing one, or ignores it
+     * @description Approve creates a Term or Channel named name, or the agent's proposed name, or the raw value; Map adds the raw value to targetId; Ignore keeps it from coming back. The postings carrying it are recataloged and announced with PostingRecataloged; a Term's change is announced with TaxonomyChanged. 404 when the raw value is not pending or the target does not exist; 409 when the name is already another Term's or Channel's.
+     */
+    post: operations['DecideMappingSuggestion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/taxonomy/seed': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Makes every pending spelling a Term of its own, to start the Taxonomy from the terms already collected
+     * @description Spellings that mean one Term are merged afterwards. Running it again finds nothing pending and changes nothing.
+     */
+    post: operations['SeedTaxonomy'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/taxonomy/terms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the Terms with their spellings, Coverage, Evidence and how many postings carry each */
+    get: operations['ListTerms'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/taxonomy/terms/{id}/coverage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Records how the owner's résumé covers a Term, with the evidence */
+    put: operations['SetTermCoverage'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/taxonomy/terms/{id}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Merges this Term into another: its spellings move there, its postings are recataloged, and it is removed */
+    post: operations['MergeTerms'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/taxonomy/channels': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lists the Channels with their aliases */
+    get: operations['ListChannels'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    ChannelList: {
+      items: components['schemas']['ChannelListing'][];
+    };
+    ChannelListing: {
+      id: string;
+      name: string;
+      aliases: string[];
+    };
+    /**
+     * @description The standing of a Term in the owner's résumé.
+     * @enum {unknown}
+     */
+    Coverage: 'Have' | 'Partial' | 'Unconfirmed' | 'Gap';
+    CoverageRequest: {
+      coverage: components['schemas']['Coverage'];
+      evidence?: null | string;
+    };
+    /** @description A Term as the owner curates it, with how many postings carry it. */
+    CuratedTerm: {
+      id: string;
+      name: string;
+      category: string;
+      spellings: string[];
+      coverage: components['schemas']['Coverage'];
+      evidence: string;
+      /** Format: int32 */
+      postings: number;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    /** @description The Term or Channel the decision made or changed, if any, and how many postings it recataloged. */
+    CurationDone: {
+      id: null | string;
+      /** Format: int32 */
+      recataloged: number;
+    };
     DuplicateCandidateList: {
       items: components['schemas']['DuplicateCandidateView'][];
     };
@@ -122,16 +286,36 @@ export interface components {
         [key: string]: string[];
       };
     };
+    MappingSuggestionList: {
+      items: components['schemas']['PendingSuggestion'][];
+    };
     /** @description The posting that survived the merge and the id that became its alias. */
     MergedDuplicate: {
       survivorPostingId: string;
       aliasPostingId: string;
+    };
+    MergeTermsRequest: {
+      /** @description The Term that survives. */
+      intoTermId: null | string;
     };
     /**
      * @description The way a Job Posting entered the system.
      * @enum {unknown}
      */
     Origin: 'AutomatedSearch' | 'EmailAlert' | 'Manual';
+    /**
+     * @description A pending raw value: the form it was first received in, the postings carrying it, and the
+     *     search agent's proposal: an existing target, by id and name, or a new name.
+     */
+    PendingSuggestion: {
+      kind: components['schemas']['SuggestionKind'];
+      rawValue: string;
+      /** Format: int32 */
+      occurrences: number;
+      suggestedTargetId: null | string;
+      suggestedTargetName: null | string;
+      suggestedNewName: null | string;
+    };
     ProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -168,8 +352,50 @@ export interface components {
       fitReason?: null | string;
       /** Format: date */
       publishedAt?: null | string;
-      /** @description The canonical names of the posting's terms. */
-      terms?: null | string[];
+      /**
+       * @description The skills and requirements the posting states, each with how much it asks for it. A
+       *     spelling the taxonomy does not know waits for the owner's curation; stated twice, the
+       *     strongest level counts.
+       */
+      terms?:
+        | null
+        | {
+            /** @description As written in the posting, such as ".NET Core" or "dotnet core". */
+            spelling: string;
+            /**
+             * @description Required, NiceToHave or Mentioned; Mentioned when left out.
+             * @enum {null|string}
+             */
+            requirementLevel?: 'Required' | 'NiceToHave' | 'Mentioned' | null;
+          }[];
+    };
+    SeedResult: {
+      /** Format: int32 */
+      termsCreated: number;
+      /** Format: int32 */
+      postingsRecataloged: number;
+    };
+    /** @enum {unknown} */
+    SuggestionAction: 'Approve' | 'Map' | 'Ignore';
+    SuggestionDecisionRequest: {
+      kind: components['schemas']['SuggestionKind'];
+      /** @description The pending spelling or channel, as listed. */
+      rawValue: null | string;
+      action: components['schemas']['SuggestionAction'];
+      /** @description For Map: the Term's or Channel's id. */
+      targetId?: null | string;
+      /** @description For Approve: the new Term's or Channel's canonical name; the agent's proposal or the raw value when left out. */
+      name?: null | string;
+      /** @description For Approve of a Term: its category. */
+      category?: null | string;
+    };
+    /**
+     * @description Whether a Mapping Suggestion is about a Term's Spelling or a Channel.
+     * @enum {unknown}
+     */
+    SuggestionKind: 'Term' | 'Channel';
+    TermList: {
+      items: components['schemas']['CuratedTerm'][];
     };
     /**
      * @description Where a Job Posting's work is done.
@@ -317,6 +543,228 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  ListMappingSuggestions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MappingSuggestionList'];
+        };
+      };
+    };
+  };
+  DecideMappingSuggestion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SuggestionDecisionRequest'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CurationDone'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  SeedTaxonomy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SeedResult'];
+        };
+      };
+    };
+  };
+  ListTerms: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TermList'];
+        };
+      };
+    };
+  };
+  SetTermCoverage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CoverageRequest'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CurationDone'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  MergeTerms: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MergeTermsRequest'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CurationDone'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  ListChannels: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChannelList'];
         };
       };
     };
