@@ -36,6 +36,14 @@ export type MoveOutcome =
   /** Outra recusa ou falha de rede; o card voltou. */
   | { kind: 'failed' };
 
+/** Como terminou o registro de um Follow-up. */
+export type FollowUpOutcome =
+  | { kind: 'recorded' }
+  /** 422: a Opportunity não está em Applied nem Interview. */
+  | { kind: 'refused'; reason: string }
+  | { kind: 'sessionEnded' }
+  | { kind: 'failed' };
+
 /** Por que o quadro não carregou: 429 (limite da demonstração) ou a API não respondeu. */
 export type LoadError =
   | 'rateLimited'
@@ -80,14 +88,13 @@ export class FunnelStore {
   readonly notes = signal<Readonly<Record<string, NotesState>>>({});
   /** Histórico por Opportunity; ausente enquanto ninguém a abriu. */
   readonly histories = signal<Readonly<Record<string, HistoryState>>>({});
-  /** Destaca no kanban as vagas aplicadas sem retorno. */
+  /** Destaca no kanban as vagas que pedem Follow-up. */
   readonly highlightLate = signal(false);
 
   readonly returnDays = computed(() => this.summary()?.reminders.returnDays ?? 7);
 
-  readonly lateJobs = computed(() =>
-    this.jobs().filter((job) => job.stage === 'applied' && daysInStage(job) > this.returnDays()),
-  );
+  /** As que pedem Follow-up, pela regra do Funnel (a API diz quais). */
+  readonly lateJobs = computed(() => this.jobs().filter((job) => job.followUpDue));
 
   readonly newJobsCount = computed(() => this.jobs().filter((job) => job.stage === 'new').length);
 
@@ -166,12 +173,37 @@ export class FunnelStore {
       getSummary: guard(api.getSummary),
       moveJob: guard(api.moveJob),
       saveNotes: guard(api.saveNotes),
+      recordFollowUp: guard(api.recordFollowUp),
       registerPosting: guard(api.registerPosting),
     };
   }
 
   isLate(job: Job): boolean {
-    return job.stage === 'applied' && daysInStage(job) > this.returnDays();
+    return job.followUpDue;
+  }
+
+  /** Registra que o dono cobrou a empresa: o card deixa de pedir Follow-up, sem recarregar. */
+  async followUp(id: string): Promise<FollowUpOutcome> {
+    try {
+      const followedUp = await this.api.recordFollowUp(id);
+      const current = this.jobs().find((job) => job.id === id);
+      if (current) {
+        this.replace({
+          ...current,
+          followUpDue: Date.parse(followedUp.followUpDueAt) <= Date.now(),
+          followUpDueAt: followedUp.followUpDueAt,
+          lastFollowUpAt: followedUp.lastFollowUpAt,
+        });
+      }
+      return { kind: 'recorded' };
+    } catch (error) {
+      const status = error instanceof FunnelApiError ? error.status : 0;
+      if (status === 401 && this.owner) return { kind: 'sessionEnded' };
+      if (status === 422 && error instanceof FunnelApiError) {
+        return { kind: 'refused', reason: error.problem?.detail ?? error.problem?.title ?? '' };
+      }
+      return { kind: 'failed' };
+    }
   }
 
   /**
@@ -191,6 +223,9 @@ export class FunnelStore {
       history: [...before.history, { stage, at }],
       discardReason: stage === 'discarded' ? reason : undefined,
       nextInterview: stage === 'interview' ? before.nextInterview : undefined,
+      // Entrar num Status reinicia o prazo ou o encerra; a resposta da API diz como ficou.
+      followUpDue: false,
+      followUpDueAt: undefined,
     });
     try {
       const moved = await this.api.moveJob(id, stage, reason);
@@ -273,10 +308,15 @@ export class FunnelStore {
   }
 }
 
-/** O card como a API respondeu: Status, Discard Reason e data de aplicação. */
+/**
+ * O card como a API respondeu: Status, Discard Reason, data de aplicação e Follow-up (só o Funnel
+ * sabe quando volta a pedir um: uma Correction conta da primeira entrada no Status).
+ */
 function withAnswer(job: Job, moved: MovedJob): Job {
   const history = job.history.map((step, index) =>
-    index === job.history.length - 1 ? { ...step, stage: moved.stage } : step,
+    index === job.history.length - 1
+      ? { stage: moved.stage, at: moved.statusEnteredAt ?? step.at }
+      : step,
   );
   if (moved.appliedAt && !history.some((step) => step.stage === 'applied')) {
     history.push({ stage: 'applied', at: moved.appliedAt });
@@ -288,5 +328,7 @@ function withAnswer(job: Job, moved: MovedJob): Job {
     discardReason: moved.discardReason,
     appliedAt: moved.appliedAt,
     history,
+    followUpDue: moved.followUpDue ?? false,
+    followUpDueAt: moved.followUpDueAt,
   };
 }

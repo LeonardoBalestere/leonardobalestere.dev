@@ -122,6 +122,15 @@ export interface Job {
   discardReason?: DiscardReason;
   /** ISO 8601; quando a vaga foi aplicada, se foi. */
   appliedAt?: string;
+  /**
+   * Pede um Follow-up agora, pela regra do Funnel (regra 6): em Applied ou Interview, passado o
+   * Follow-up Period desde a entrada no Status ou o último Follow-up. A tela não refaz a conta.
+   */
+  followUpDue: boolean;
+  /** ISO 8601; quando pede (ou passou a pedir) um Follow-up; ausente fora de Applied e Interview. */
+  followUpDueAt?: string;
+  /** ISO 8601; o último Follow-up que o dono registrou. */
+  lastFollowUpAt?: string;
   nextInterview?: { kind: InterviewKind; at: string };
 }
 

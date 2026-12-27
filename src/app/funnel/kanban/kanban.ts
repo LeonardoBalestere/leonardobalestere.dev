@@ -213,6 +213,21 @@ export class Kanban implements OnDestroy {
     this.showToast(saved ? this.t().job.notesSaved : this.t().job.notesUnsaved);
   }
 
+  protected async followUp(job: Job): Promise<void> {
+    const outcome = await this.store.followUp(job.id);
+    const text = this.t().kanban;
+    switch (outcome.kind) {
+      case 'recorded':
+        return this.showToast(text.followedUp(job.company));
+      case 'refused':
+        return this.showToast(text.followUpRefused(job.company, outcome.reason));
+      case 'sessionEnded':
+        return this.showToast(this.t().workspace.sessionEnded);
+      case 'failed':
+        return this.showToast(text.followUpFailed(job.company));
+    }
+  }
+
   /** O aviso só sai depois da resposta da API. */
   private async move(job: Job, stage: Stage, reason?: DiscardReason): Promise<void> {
     const from = this.t().stages[job.stage];

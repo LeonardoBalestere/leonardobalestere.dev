@@ -20,6 +20,18 @@ export interface MovedJob {
   stage: Stage;
   discardReason?: DiscardReason;
   appliedAt?: string;
+  /** ISO 8601; quando entrou no Status (uma Correction mantém a primeira entrada). */
+  statusEnteredAt?: string;
+  /** Pede Follow-up agora, pela regra do Funnel; ausente é não. */
+  followUpDue?: boolean;
+  /** ISO 8601; quando pede (ou passa a pedir) Follow-up; ausente fora de Applied e Interview. */
+  followUpDueAt?: string;
+}
+
+/** Como ficou uma Opportunity depois de um Follow-up, como a API respondeu. */
+export interface FollowedUpJob {
+  lastFollowUpAt: string;
+  followUpDueAt: string;
 }
 
 /** Uma recusa da API (status HTTP e problem details) ou, com status 0, uma falha de rede. */
@@ -44,6 +56,8 @@ export interface FunnelApi {
   /** Responde onde a Opportunity ficou; recusas chegam como FunnelApiError. */
   moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob>;
   saveNotes(id: string, notes: string): Promise<void>;
+  /** Registra que o dono cobrou a empresa; 422 fora de Applied e Interview. */
+  recordFollowUp(id: string): Promise<FollowedUpJob>;
   /** Provisório: só o dono adiciona uma vaga à mão (ver HttpFunnelApi.registerPosting). */
   registerPosting(posting: NewPosting): Promise<Registration>;
 }
@@ -184,12 +198,27 @@ export class HttpFunnelApi implements FunnelApi {
       stage: STATUS_TO_STAGE[changed.status],
       discardReason: changed.discardReason ? REASON_FROM_API[changed.discardReason] : undefined,
       appliedAt: changed.appliedAt ?? undefined,
+      statusEnteredAt: changed.statusEnteredAt,
+      followUpDue: changed.followUpDue,
+      followUpDueAt: changed.followUpDueAt ?? undefined,
     };
   }
 
   async saveNotes(id: string, notes: string): Promise<void> {
     const body: Schemas['ReplaceNotesRequest'] = { notes };
     await this.request('PUT', `/v1/opportunities/${id}/notes`, body);
+  }
+
+  async recordFollowUp(id: string): Promise<FollowedUpJob> {
+    const followedUp = await this.request<Schemas['FollowedUpOpportunity']>(
+      'POST',
+      `/v1/opportunities/${id}/follow-ups`,
+    );
+    this.versions.set(id, followedUp.version);
+    return {
+      lastFollowUpAt: followedUp.lastFollowUpAt,
+      followUpDueAt: followedUp.followUpDueAt,
+    };
   }
 
   /**
@@ -292,10 +321,10 @@ function toSearchParams(query?: ListQuery): string {
 
 function toJob(item: ApiOpportunity): Job {
   const stage = STATUS_TO_STAGE[item.status];
-  // A lista não traz o histórico; basta a última mudança para os dias na etapa.
+  // A lista não traz o histórico; basta a entrada no Status atual para os dias na etapa.
   const history = [{ stage: 'new' as Stage, at: item.createdAt }];
   if (item.appliedAt && stage !== 'applied') history.push({ stage: 'applied', at: item.appliedAt });
-  if (stage !== 'new') history.push({ stage, at: item.updatedAt });
+  if (stage !== 'new') history.push({ stage, at: item.statusEnteredAt });
   return {
     id: item.id,
     title: item.title,
@@ -317,6 +346,9 @@ function toJob(item: ApiOpportunity): Job {
     history,
     discardReason: item.discardReason ? REASON_FROM_API[item.discardReason] : undefined,
     appliedAt: item.appliedAt ?? undefined,
+    followUpDue: item.followUpDue,
+    followUpDueAt: item.followUpDueAt ?? undefined,
+    lastFollowUpAt: item.lastFollowUpAt ?? undefined,
   };
 }
 

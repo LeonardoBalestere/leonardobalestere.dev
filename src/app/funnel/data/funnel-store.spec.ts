@@ -11,8 +11,9 @@ describe('FunnelStore', () => {
     TestBed.overrideProvider(FUNNEL_API, {
       useValue: fakeFunnelApi([
         aJob({ id: 'n', stage: 'new' }),
-        aJob({ id: 'late', stage: 'applied', daysAgo: 20 }),
+        aJob({ id: 'late', stage: 'applied', daysAgo: 20, followUpDue: true }),
         aJob({ id: 'recent', stage: 'applied', daysAgo: 1 }),
+        aJob({ id: 'interviewing', stage: 'interview', daysAgo: 9, followUpDue: true }),
       ]),
     });
     store = TestBed.inject(FunnelStore);
@@ -20,7 +21,7 @@ describe('FunnelStore', () => {
   });
 
   it('loads the list and the summary', () => {
-    expect(store.jobs().map((job) => job.id)).toEqual(['n', 'late', 'recent']);
+    expect(store.jobs().map((job) => job.id)).toEqual(['n', 'late', 'recent', 'interviewing']);
     expect(store.summary()).not.toBeNull();
     expect(store.loadError()).toBeNull();
   });
@@ -43,9 +44,19 @@ describe('FunnelStore', () => {
     expect(discarded.discardReason).toBe('notInterested');
   });
 
-  it('flags applied jobs past the return deadline as late', () => {
-    expect(store.lateJobs().map((job) => job.id)).toEqual(['late']);
-    expect(daysInStage(store.lateJobs()[0])).toBeGreaterThan(store.returnDays());
+  it('flags as late exactly the jobs the API says are due for a follow-up, interviews too', () => {
+    expect(store.lateJobs().map((job) => job.id)).toEqual(['late', 'interviewing']);
+    expect(store.isLate(store.jobs().find((job) => job.id === 'recent')!)).toBe(false);
+  });
+
+  it('records a follow-up and the card stops being due without reloading', async () => {
+    await store.followUp('late');
+
+    const card = store.jobs().find((job) => job.id === 'late')!;
+    expect(card.followUpDue).toBe(false);
+    expect(card.lastFollowUpAt).toBeDefined();
+    expect(Date.parse(card.followUpDueAt!)).toBeGreaterThan(Date.now());
+    expect(store.lateJobs().map((job) => job.id)).toEqual(['interviewing']);
   });
 
   it('reads notes when an Opportunity is opened, then saves them', async () => {
@@ -176,6 +187,7 @@ describe('FunnelStore Status changes', () => {
       { stage: 'new', at: '2026-12-01T10:00:00Z' },
       { stage: 'toApply', at: '2026-12-02T10:00:00Z' },
     ],
+    followUpDue: false,
   };
 
   function storeWith(moveJob: FunnelApi['moveJob'], getJobs = vi.fn(async () => [job])) {
@@ -207,6 +219,25 @@ describe('FunnelStore Status changes', () => {
     expect(moved.stage).toBe('applied');
     expect(moved.appliedAt).toBe('2026-12-03T09:00:00Z');
     expect(moved.history.at(-1)?.stage).toBe('applied');
+  });
+
+  it('takes whether the card is due for a follow-up from the answer', async () => {
+    const store = storeWith(async () => ({
+      stage: 'applied',
+      appliedAt: '2026-12-02T10:00:00Z',
+      statusEnteredAt: '2026-12-02T10:00:00Z',
+      followUpDue: true,
+      followUpDueAt: '2026-12-09T10:00:00Z',
+    }));
+    await store.load();
+
+    await store.move('1', 'applied');
+
+    const moved = store.jobs()[0];
+    expect(moved.followUpDue).toBe(true);
+    expect(moved.followUpDueAt).toBe('2026-12-09T10:00:00Z');
+    expect(moved.history.at(-1)).toEqual({ stage: 'applied', at: '2026-12-02T10:00:00Z' });
+    expect(store.lateJobs()).toHaveLength(1);
   });
 
   it('reloads the board on 409', async () => {
@@ -327,5 +358,34 @@ describe('FunnelStore history', () => {
     await store.openHistory('1');
 
     expect(store.histories()['1']).toEqual({ status: 'failed' });
+  });
+});
+
+describe('FunnelStore follow-ups', () => {
+  it('gives the reason when the funnel refuses a follow-up, and keeps the card as it was', async () => {
+    const due = aJob({ id: 'x', stage: 'applied', followUpDue: true });
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: fakeFunnelApi([due], {
+        recordFollowUp: () =>
+          Promise.reject(new FunnelApiError(422, { detail: 'Not in Applied.' }, '422')),
+      }),
+    });
+    const store = TestBed.inject(FunnelStore);
+    await store.load();
+
+    expect(await store.followUp('x')).toEqual({ kind: 'refused', reason: 'Not in Applied.' });
+    expect(store.jobs()[0].followUpDue).toBe(true);
+  });
+
+  it('says it failed on any other refusal', async () => {
+    TestBed.overrideProvider(FUNNEL_API, {
+      useValue: fakeFunnelApi([aJob({ stage: 'applied' })], {
+        recordFollowUp: () => Promise.reject(new FunnelApiError(0, null, 'offline')),
+      }),
+    });
+    const store = TestBed.inject(FunnelStore);
+    await store.load();
+
+    expect(await store.followUp('1')).toEqual({ kind: 'failed' });
   });
 });

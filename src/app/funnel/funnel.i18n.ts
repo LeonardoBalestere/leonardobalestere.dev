@@ -29,7 +29,7 @@ const pt = {
     newJob: '+ Nova vaga',
     soon: 'Em breve',
     lateAlert: (n: number, days: number) =>
-      `${n} ${n === 1 ? 'vaga aplicada' : 'vagas aplicadas'} há mais de ${days} dias sem retorno.`,
+      `${n} ${n === 1 ? 'vaga pede' : 'vagas pedem'} follow-up: ${days} dias ou mais sem notícia.`,
     nextEmail: (date: string) => `Próximo e-mail de lembrete: ${date}.`,
     highlight: 'Destacar no kanban',
     tabsLabel: 'Seções do funil',
@@ -92,6 +92,11 @@ const pt = {
     refused: (company: string, reason: string) =>
       `${company}: o funil recusou a mudança${reason ? `: ${reason}` : '.'}`,
     moveFailed: (company: string) => `${company}: não foi possível mudar o status. Tente de novo.`,
+    followedUp: (company: string) => `${company}: follow-up registrado.`,
+    followUpRefused: (company: string, reason: string) =>
+      `${company}: o funil recusou o follow-up${reason ? `: ${reason}` : '.'}`,
+    followUpFailed: (company: string) =>
+      `${company}: não foi possível registrar o follow-up. Tente de novo.`,
   },
   job: {
     id: (id: string) => `// vaga #${id.slice(0, 8)}`,
@@ -109,6 +114,11 @@ const pt = {
     salary: 'Salário',
     publishedAt: 'Publicada em',
     appliedAt: 'Aplicada em',
+    lastFollowUp: 'Último follow-up',
+    followUpDue: 'Pede follow-up desde',
+    nextFollowUp: 'Próximo follow-up',
+    followUp: 'Fiz follow-up',
+    followUpHint: 'Registra que você cobrou a empresa e reinicia o prazo de follow-up.',
     terms: 'Termos',
     history: '// histórico',
     notes: '// notas',
@@ -251,7 +261,7 @@ const en: FunnelText = {
     newJob: '+ New job',
     soon: 'Coming soon',
     lateAlert: (n, days) =>
-      `${n} ${n === 1 ? 'application' : 'applications'} with no reply for more than ${days} days.`,
+      `${n} ${n === 1 ? 'job is' : 'jobs are'} due for a follow-up: ${days} days or more with no news.`,
     nextEmail: (date) => `Next reminder email: ${date}.`,
     highlight: 'Highlight on the board',
     tabsLabel: 'Funnel sections',
@@ -314,6 +324,10 @@ const en: FunnelText = {
     refused: (company, reason) =>
       `${company}: the funnel refused the change${reason ? `: ${reason}` : '.'}`,
     moveFailed: (company) => `${company}: couldn't change the status. Try again.`,
+    followedUp: (company) => `${company}: follow-up recorded.`,
+    followUpRefused: (company, reason) =>
+      `${company}: the funnel refused the follow-up${reason ? `: ${reason}` : '.'}`,
+    followUpFailed: (company) => `${company}: couldn't record the follow-up. Try again.`,
   },
   job: {
     id: (id) => `// job #${id.slice(0, 8)}`,
@@ -331,6 +345,11 @@ const en: FunnelText = {
     salary: 'Salary',
     publishedAt: 'Published on',
     appliedAt: 'Applied on',
+    lastFollowUp: 'Last follow-up',
+    followUpDue: 'Due for a follow-up since',
+    nextFollowUp: 'Next follow-up',
+    followUp: 'I followed up',
+    followUpHint: 'Records that you asked the company for news and restarts the follow-up period.',
     terms: 'Terms',
     history: '// history',
     notes: '// notes',

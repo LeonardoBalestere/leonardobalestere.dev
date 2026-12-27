@@ -68,6 +68,16 @@ import { HistoryState, NotesState } from '../data/funnel-store';
             }
           </button>
         }
+        @if (canFollowUp()) {
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            [title]="t().job.followUpHint"
+            (click)="followUp.emit()"
+          >
+            {{ t().job.followUp }}
+          </button>
+        }
         <a class="btn btn-ghost btn-sm" [href]="job().url" target="_blank" rel="noopener">
           {{ t().job.openPosting }}
         </a>
@@ -106,6 +116,14 @@ import { HistoryState, NotesState } from '../data/funnel-store';
         @if (job().appliedAt; as applied) {
           <dt>{{ t().job.appliedAt }}</dt>
           <dd>{{ formatDay(applied) }}</dd>
+        }
+        @if (job().lastFollowUpAt; as followedUp) {
+          <dt>{{ t().job.lastFollowUp }}</dt>
+          <dd>{{ formatDay(followedUp) }}</dd>
+        }
+        @if (job().followUpDueAt; as dueAt) {
+          <dt>{{ job().followUpDue ? t().job.followUpDue : t().job.nextFollowUp }}</dt>
+          <dd [class.due]="job().followUpDue">{{ formatDay(dueAt) }}</dd>
         }
         <dt>{{ t().job.terms }}</dt>
         <dd>{{ job().terms.join(', ') || '—' }}</dd>
@@ -353,6 +371,10 @@ import { HistoryState, NotesState } from '../data/funnel-store';
       font-size: 13px;
       color: var(--red);
     }
+    dd.due {
+      color: var(--amber);
+      font-weight: 600;
+    }
     .notes {
       display: flex;
       flex-direction: column;
@@ -373,6 +395,8 @@ export class JobDrawer {
   readonly retryNotes = output<void>();
   readonly stageChange = output<Stage>();
   readonly notesChange = output<string>();
+  /** O dono cobrou a empresa. */
+  readonly followUp = output<void>();
 
   protected readonly t = injectFunnelText();
   protected readonly stages = STAGES;
@@ -386,6 +410,11 @@ export class JobDrawer {
   });
   protected readonly fitClass = computed(() => 'fit ' + fitLevel(this.job().fit ?? 0));
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  /** Só Applied e Interview esperam a empresa; nada se registra na demonstração. */
+  protected readonly canFollowUp = computed(
+    () => !this.readOnly() && (this.job().stage === 'applied' || this.job().stage === 'interview'),
+  );
 
   protected readonly reopenStage = computed(() => {
     const history = this.history();

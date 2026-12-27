@@ -28,6 +28,31 @@ describe('Kanban', () => {
     expect(root.querySelector('app-job-card')!.getAttribute('draggable')).toBe('false');
   });
 
+  it('shows a visitor which demonstration jobs are due, with no follow-up to record', async () => {
+    TestBed.configureTestingModule({
+      imports: [Kanban],
+      providers: [
+        provideRouter([]),
+        {
+          provide: FUNNEL_API,
+          useValue: fakeFunnelApi([aJob({ stage: 'applied', followUpDue: true })]),
+        },
+      ],
+    });
+    await TestBed.inject(FunnelStore).load();
+    const fixture = TestBed.createComponent(Kanban);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    (root.querySelector('app-job-card article') as HTMLElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(root.querySelector('app-job-card .days.warn')).not.toBeNull();
+    expect(root.querySelector('app-job-drawer')).not.toBeNull();
+    expect(root.querySelector('app-job-drawer')!.textContent).not.toContain('Fiz follow-up');
+  });
+
   it('lets the signed-in owner drag cards', async () => {
     sessionStorage.setItem(
       'funnel.accessToken',
@@ -160,7 +185,10 @@ describe('Kanban', () => {
       };
     });
 
-    async function renderOwner(job = aJob({ stage: 'applied' })) {
+    async function renderOwner(
+      job = aJob({ stage: 'applied' }),
+      overrides: Partial<FunnelApi> = {},
+    ) {
       sessionStorage.setItem(
         'funnel.accessToken',
         JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }),
@@ -182,7 +210,11 @@ describe('Kanban', () => {
           provideRouter([]),
           {
             provide: FUNNEL_API,
-            useValue: fakeFunnelApi([job], { moveJob, getTransitions: async () => transitions }),
+            useValue: fakeFunnelApi([job], {
+              moveJob,
+              getTransitions: async () => transitions,
+              ...overrides,
+            }),
           },
         ],
       });
@@ -225,6 +257,34 @@ describe('Kanban', () => {
       root.querySelector('app-correction-dialog form')!.dispatchEvent(new Event('submit'));
 
       expect(moveJob).toHaveBeenCalledWith('1', 'toApply', undefined);
+    });
+
+    it('records a follow-up from the drawer and the card stops being late', async () => {
+      const recordFollowUp = vi.fn(async () => ({
+        lastFollowUpAt: new Date().toISOString(),
+        followUpDueAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      }));
+      const { fixture, root } = await renderOwner(aJob({ stage: 'interview', followUpDue: true }), {
+        recordFollowUp,
+      });
+      expect(root.querySelector('app-job-card .days.warn')).not.toBeNull();
+
+      const button = [...root.querySelectorAll('app-job-drawer button')].find((b) =>
+        b.textContent!.includes('Fiz follow-up'),
+      ) as HTMLButtonElement;
+      button.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(recordFollowUp).toHaveBeenCalledWith('1');
+      expect(root.querySelector('app-job-card .days.warn')).toBeNull();
+      expect(root.querySelector('app-job-drawer')!.textContent).toContain('Último follow-up');
+    });
+
+    it('offers a follow-up only in Applied and Interview', async () => {
+      const { root } = await renderOwner(aJob({ stage: 'offer' }));
+
+      expect(root.querySelector('app-job-drawer')!.textContent).not.toContain('Fiz follow-up');
     });
 
     it('moves forward without asking', async () => {

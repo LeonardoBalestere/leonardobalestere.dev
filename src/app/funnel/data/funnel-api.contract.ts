@@ -10,7 +10,7 @@ export interface paths {
     };
     /**
      * Lists the tenant's opportunities, with the count per status
-     * @description Filters combine: an opportunity matches when it is in one of the given statuses, in one of the given work modes, and contains the search text in its title, company, location or one of its terms. The counts per status apply every filter except the status filter.
+     * @description Filters combine: an opportunity matches when it is in one of the given statuses, in one of the given work modes, and contains the search text in its title, company, location or one of its terms. The counts per status apply every filter except the status filter. Each opportunity in Applied or Interview says when it is due for a follow-up under the tenant's follow-up period, and whether it is due now.
      */
     get: operations['ListOpportunities'];
     put?: never;
@@ -67,6 +67,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/opportunities/{id}/follow-ups': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Records that the owner asked the company for a response
+     * @description An opportunity in Applied or Interview is due for a follow-up once the follow-up period of the reminder settings has passed since the later of entering that status and the last follow-up. Recording a follow-up restarts the period; it is not a transition and needs no version. Any other status answers 422.
+     */
+    post: operations['RecordOpportunityFollowUp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/reminder-settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the tenant's reminder settings
+     * @description A tenant that never changed its settings has the defaults. The demonstration has settings of its own, which are read-only.
+     */
+    get: operations['GetReminderSettings'];
+    /**
+     * Replaces the tenant's reminder settings
+     * @description The settings are replaced as a whole. Each period is a whole number of days from 1 to 365. The follow-up period applies at once: the opportunity list says which opportunities are due under the new period.
+     */
+    put: operations['ReplaceReminderSettings'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/deadlines': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Discards the opportunities that got no response within the no-response period
+     * @description Every opportunity that stayed in Applied for the no-response period of the reminder settings without any transition is discarded with reason NoResponse, in a transition whose actor is System. A follow-up is not a transition and does not postpone it. Processing again discards nothing more. The owner can reopen a discarded opportunity as usual, which returns it to Applied. The scheduled reminders call this before listing who is due; the owner can call it at any time. The demonstration's deadlines are never processed.
+     */
+    post: operations['ProcessDeadlines'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -95,6 +159,29 @@ export interface components {
       | 'OfferDeclined'
       | 'Duplicate'
       | null;
+    /** @description Where an Opportunity stands after a Follow-up. */
+    FollowedUpOpportunity: {
+      /**
+       * Format: uuid
+       * @description The opportunity's id.
+       */
+      id: string;
+      /**
+       * Format: date-time
+       * @description When this follow-up was recorded.
+       */
+      lastFollowUpAt: string;
+      /**
+       * Format: date-time
+       * @description When it is due for a follow-up again, a Follow-up Period after this one.
+       */
+      followUpDueAt: string;
+      /**
+       * Format: int32
+       * @description The opportunity's version after the follow-up.
+       */
+      version: number;
+    };
     HttpValidationProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -155,6 +242,25 @@ export interface components {
       postingVersion: number;
       /** Format: date-time */
       appliedAt?: null | string;
+      /**
+       * Format: date-time
+       * @description When the owner last recorded a Follow-up.
+       */
+      lastFollowUpAt?: null | string;
+      /**
+       * Format: date-time
+       * @description When the Opportunity entered its current Status; a Correction keeps the time the Status
+       *     was first reached.
+       */
+      statusEnteredAt: string;
+      /**
+       * Format: date-time
+       * @description When the Opportunity is, or becomes, due for a Follow-up: the Follow-up Period after the
+       *     later of entering its Status and the last Follow-up. Null outside Applied and Interview.
+       */
+      followUpDueAt?: null | string;
+      /** @description Whether the Opportunity is due for a Follow-up now, which it stays since DateTimeOffset? OpportunitySummary.FollowUpDueAt. */
+      followUpDue: boolean;
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */
@@ -178,6 +284,11 @@ export interface components {
       status?: null | number;
       detail?: null | string;
       instance?: null | string;
+    };
+    /** @description What processing the deadlines did. */
+    ProcessedDeadlines: {
+      /** @description The ids of the opportunities discarded for lack of response in this run. */
+      discarded: string[];
     };
     /** @description The Opportunity a registered posting has, and the posting's id, derived from its link. */
     RegisteredOpportunity: {
@@ -225,19 +336,67 @@ export interface components {
        */
       postingVersion?: number;
     };
+    /** @description A tenant's Reminder Settings. */
+    ReminderSettingsView: {
+      /**
+       * Format: int32
+       * @description The Follow-up Period: days without news after which an Applied or Interview opportunity is due for a follow-up.
+       */
+      followUpDays: number;
+      /**
+       * Format: int32
+       * @description The No-response Period: days an Applied opportunity may stay without any transition before it is discarded for lack of response.
+       */
+      noResponseDays: number;
+    };
     /** @description The text that replaces an opportunity's notes. */
     ReplaceNotesRequest: {
       notes: null | string;
     };
+    /** @description The reminder settings that replace the tenant's. */
+    ReplaceReminderSettingsRequest: {
+      /**
+       * Format: int32
+       * @description The follow-up period: days without news after which an Applied or Interview opportunity is due for a follow-up.
+       */
+      followUpDays: null | number;
+      /**
+       * Format: int32
+       * @description The no-response period: days an Applied opportunity may stay without any transition before processing the deadlines discards it.
+       */
+      noResponseDays: null | number;
+    };
     /** @description Where an Opportunity stands after its Status changed. */
     StatusChangedOpportunity: {
-      /** Format: uuid */
+      /**
+       * Format: uuid
+       * @description The opportunity's id.
+       */
       id: string;
+      /** @description Its status now. */
       status: components['schemas']['OpportunityStatus'];
       discardReason: null | components['schemas']['DiscardReason'];
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @description When it first reached Applied or a later status, unless a correction cleared it.
+       */
       appliedAt: null | string;
-      /** Format: int32 */
+      /**
+       * Format: date-time
+       * @description When it entered its status; a correction keeps the time the status was first reached.
+       */
+      statusEnteredAt: string;
+      /**
+       * Format: date-time
+       * @description When it is or becomes due for a follow-up; null outside Applied and Interview.
+       */
+      followUpDueAt: null | string;
+      /** @description Whether it is due for a follow-up now. */
+      followUpDue: boolean;
+      /**
+       * Format: int32
+       * @description Its version after the change.
+       */
       version: number;
     };
     /** @description How many opportunities are in each status. */
@@ -510,6 +669,126 @@ export interface operations {
       };
       /** @description Unprocessable Entity */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  RecordOpportunityFollowUp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FollowedUpOpportunity'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  GetReminderSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReminderSettingsView'];
+        };
+      };
+    };
+  };
+  ReplaceReminderSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceReminderSettingsRequest'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReminderSettingsView'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+        };
+      };
+    };
+  };
+  ProcessDeadlines: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProcessedDeadlines'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
         headers: {
           [name: string]: unknown;
         };

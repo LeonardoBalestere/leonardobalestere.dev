@@ -25,6 +25,7 @@ export function aJob(overrides: Partial<Job> & { daysAgo?: number } = {}): Job {
     stage,
     createdAt: at,
     history: [{ stage, at }],
+    followUpDue: false,
     ...rest,
   };
 }
@@ -41,6 +42,10 @@ export function fakeFunnelApi(
     getSummary: async () => createSampleSummary(),
     moveJob: async (_id, stage, discardReason) => ({ stage, discardReason }),
     saveNotes: async () => undefined,
+    recordFollowUp: async () => ({
+      lastFollowUpAt: new Date().toISOString(),
+      followUpDueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    }),
     registerPosting: async () => ({ kind: 'created', id: 'new' }),
     ...overrides,
   };
