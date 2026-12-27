@@ -1,9 +1,10 @@
 // Refreshes the committed copies of job-funnel's /v1 contracts and the types generated from them
-// (ADR 0011 in job-funnel): Funnel's, which the board reads, and Catalog's, where a posting added
-// by hand is registered. `npm run funnel:contract` reads Funnel from a running API (FUNNEL_API_URL,
-// http://localhost:5024 by default) and Catalog from CATALOG_API_URL when it is set; or from files,
-// such as the openapi-*-v1 artifacts job-funnel's CI publishes:
-// `npm run funnel:contract -- --funnel <file> --catalog <file>`. `--types-only` only regenerates
+// (ADR 0011 in job-funnel): Funnel's, which the board reads, Catalog's, where a posting added by
+// hand is registered, and Dashboard's, which the overview reads. `npm run funnel:contract` reads Funnel from a running API (FUNNEL_API_URL,
+// http://localhost:5024 by default), and Catalog and Dashboard from CATALOG_API_URL and
+// DASHBOARD_API_URL when they are set; or from files, such as the openapi-*-v1 artifacts
+// job-funnel's CI publishes: `npm run funnel:contract -- --funnel <file> --catalog <file>
+// --dashboard <file>`. `--types-only` only regenerates
 // the types from the copies.
 import { readFile, writeFile } from 'node:fs/promises';
 import openapiTS, { astToString } from 'openapi-typescript';
@@ -21,6 +22,12 @@ const contracts = [
     url: process.env.CATALOG_API_URL,
     copy: new URL('../contracts/catalog-v1.json', import.meta.url),
     types: new URL('../src/app/funnel/data/catalog-api.contract.ts', import.meta.url),
+  },
+  {
+    name: 'dashboard',
+    url: process.env.DASHBOARD_API_URL,
+    copy: new URL('../contracts/dashboard-v1.json', import.meta.url),
+    types: new URL('../src/app/funnel/data/dashboard-api.contract.ts', import.meta.url),
   },
 ];
 

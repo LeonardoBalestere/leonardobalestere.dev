@@ -1,5 +1,7 @@
 import { InjectionToken, inject } from '@angular/core';
 import {
+  CoverageLevel,
+  DashboardMetrics,
   DashboardSummary,
   DiscardReason,
   Job,
@@ -20,6 +22,7 @@ import { createSampleSummary } from './sample-data';
 import { FunnelSession } from './funnel-session';
 import { components, operations } from './funnel-api.contract';
 import { components as CatalogComponents } from './catalog-api.contract';
+import { components as DashboardComponents } from './dashboard-api.contract';
 
 /** Onde uma Opportunity ficou depois de mudar de Status, como a API respondeu. */
 export interface MovedJob {
@@ -58,7 +61,10 @@ export interface FunnelApi {
   getNotes(id: string): Promise<string>;
   /** As Transitions da Opportunity, da mais antiga à mais nova. */
   getTransitions(id: string): Promise<Transition[]>;
+  /** O cabeçalho da área de trabalho, ainda de exemplo. */
   getSummary(): Promise<DashboardSummary>;
+  /** Os seis números do painel, do serviço Dashboard, dos últimos 30 dias. */
+  getDashboard(): Promise<DashboardMetrics>;
   /** Responde onde a Opportunity ficou; recusas chegam como FunnelApiError. */
   moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob>;
   saveNotes(id: string, notes: string): Promise<void>;
@@ -90,6 +96,7 @@ export interface FunnelApi {
 // uma mudança que quebre o contrato quebra o build, não o navegador.
 type Schemas = components['schemas'];
 type CatalogSchemas = CatalogComponents['schemas'];
+type DashboardSchemas = DashboardComponents['schemas'];
 type ApiOpportunity = Schemas['OpportunitySummary'];
 type ApiStatus = Schemas['OpportunityStatus'];
 type ApiDiscardReason = NonNullable<Schemas['DiscardReason']>;
@@ -142,6 +149,13 @@ const WORK_MODE_FROM_API: Record<Schemas['WorkMode'], WorkMode> = {
   Remote: 'remote',
   Hybrid: 'hybrid',
   OnSite: 'onSite',
+};
+
+const COVERAGE_FROM_API: Record<CatalogSchemas['Coverage'], CoverageLevel> = {
+  Have: 'has',
+  Partial: 'partial',
+  Unconfirmed: 'toConfirm',
+  Gap: 'gap',
 };
 
 const ORIGIN_FROM_API: Record<Schemas['Origin'], Origin> = {
@@ -202,9 +216,15 @@ export class HttpFunnelApi implements FunnelApi {
       .sort((a, b) => a.at.localeCompare(b.at));
   }
 
-  /** O serviço Painel ainda não existe; até lá o painel mostra os números de exemplo. */
+  /** A rodada da busca e os e-mails ainda não têm API; até lá o cabeçalho é de exemplo. */
   getSummary(): Promise<DashboardSummary> {
     return Promise.resolve(createSampleSummary());
+  }
+
+  async getDashboard(): Promise<DashboardMetrics> {
+    return toDashboardMetrics(
+      await this.request<DashboardSchemas['DashboardSummary']>('GET', '/v1/dashboard/summary'),
+    );
   }
 
   async moveJob(id: string, stage: Stage, reason?: DiscardReason): Promise<MovedJob> {
@@ -466,3 +486,49 @@ export const FUNNEL_API = new InjectionToken<FunnelApi>('FunnelApi', {
     });
   },
 });
+
+/** O Dashboard responde a etapa como o Funnel a anuncia; Discarded fica fora da conversão. */
+function toDashboardMetrics(summary: DashboardSchemas['DashboardSummary']): DashboardMetrics {
+  return {
+    computedAt: summary.computedAt,
+    periodDays: summary.periodDays,
+    applications: summary.applications,
+    previousApplications: summary.previousApplications,
+    responseWindowDays: summary.responseWindowDays,
+    responseRate: summary.responseRate,
+    conversion: summary.conversion.flatMap((row) => {
+      const stage = STATUS_TO_STAGE[row.status];
+      if (stage === 'discarded') return [];
+      return [
+        {
+          stage,
+          reached: row.reached,
+          avgDays: row.averageDays === null ? undefined : Math.round(row.averageDays * 10) / 10,
+          toNext: row.toNext ?? undefined,
+        },
+      ];
+    }),
+    responseByChannel: summary.responseByChannel.map((row) => ({
+      channel: row.channel,
+      rate: row.rate,
+      applied: row.applied,
+      responses: row.responses,
+    })),
+    fit: { advanced: rounded(summary.fit.advanced), discarded: rounded(summary.fit.discarded) },
+    newPerDay: summary.newPerDay.map((day) => ({
+      date: day.date,
+      automatedSearch: day.automatedSearch,
+      emailAlert: day.emailAlert,
+      manual: day.manual,
+    })),
+    coverage: summary.coverage.map((term) => ({
+      term: term.name,
+      level: COVERAGE_FROM_API[term.coverage as CatalogSchemas['Coverage']] ?? 'toConfirm',
+      postings: term.postings,
+    })),
+  };
+}
+
+function rounded(value: number | null): number | null {
+  return value === null ? null : Math.round(value);
+}

@@ -285,7 +285,11 @@ describe('HttpFunnelApi', () => {
       const sent = JSON.parse(calls.at(-1)!.init!.body as string);
       expect(calls.at(-1)!.url).toBe('http://api/v1/postings');
       expect(calls.at(-1)!.init!.method).toBe('POST');
-      expect(sent).toMatchObject({ origin: 'Manual', workMode: 'Remote', terms: [{ spelling: 'C#' }] });
+      expect(sent).toMatchObject({
+        origin: 'Manual',
+        workMode: 'Remote',
+        terms: [{ spelling: 'C#' }],
+      });
       expect(sent.fitScore).toBeUndefined();
       expect(sent.fitReason).toBeUndefined();
     });
@@ -452,5 +456,49 @@ describe('HttpFunnelApi', () => {
     await api.getJobs({ workModes: [], search: '', sort: 'recent' });
 
     expect(calls[0].url).toBe('http://api/v1/opportunities?sort=Recent');
+  });
+
+  describe('the dashboard', () => {
+    it('reads the summary from the Dashboard service and maps it to the overview', async () => {
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return Response.json({
+          computedAt: '2026-12-27T08:00:00Z',
+          periodDays: 30,
+          applications: 4,
+          previousApplications: 6,
+          responseWindowDays: 14,
+          responseRate: null,
+          conversion: [
+            { status: 'New', reached: 10, toNext: 0.5, averageDays: 1.26 },
+            { status: 'Accepted', reached: 0, toNext: null, averageDays: null },
+          ],
+          responseByChannel: [{ channel: 'LinkedIn', applied: 4, responses: 1, rate: 0.25 }],
+          fit: { advanced: 83.6, advancedCount: 3, discarded: null, discardedCount: 0 },
+          newPerDay: [{ date: '2026-12-26', automatedSearch: 3, emailAlert: 1, manual: 0 }],
+          coverage: [
+            { termId: 't1', name: '.NET', category: 'Language', coverage: 'Have', postings: 9 },
+            { termId: 't2', name: 'Kafka', category: 'Tool', coverage: 'Unconfirmed', postings: 2 },
+          ],
+        });
+      });
+      const api = new HttpFunnelApi('http://api', () => null);
+
+      const metrics = await api.getDashboard();
+
+      expect(calls[0].url).toBe('http://api/v1/dashboard/summary');
+      expect(calls[0].init!.headers).toEqual({});
+      expect(metrics.conversion).toEqual([
+        { stage: 'new', reached: 10, avgDays: 1.3, toNext: 0.5 },
+        { stage: 'accepted', reached: 0, avgDays: undefined, toNext: undefined },
+      ]);
+      expect(metrics.responseRate).toBeNull();
+      expect(metrics.fit).toEqual({ advanced: 84, discarded: null });
+      expect(metrics.coverage).toEqual([
+        { term: '.NET', level: 'has', postings: 9 },
+        { term: 'Kafka', level: 'toConfirm', postings: 2 },
+      ]);
+      expect(metrics.responseByChannel[0].responses).toBe(1);
+    });
   });
 });

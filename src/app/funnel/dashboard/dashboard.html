@@ -1,6 +1,8 @@
 <h2 class="title">
   {{ t().dashboard.title }}
-  <span class="aside">{{ t().dashboard.sample }}</span>
+  @if (metrics(); as metrics) {
+    <span class="aside">{{ t().dashboard.computedAt(time(metrics.computedAt)) }}</span>
+  }
 </h2>
 
 <div class="kpis">
@@ -9,18 +11,29 @@
     <span class="value">{{ activeJobs() }}</span>
     <span class="delta up">{{ t().dashboard.newToday(newToday()) }}</span>
   </div>
-  @if (store.summary(); as summary) {
+  @if (metrics(); as metrics) {
     <div class="card kpi">
-      <span class="label">{{ t().dashboard.applications }}</span>
-      <span class="value">{{ summary.applications30d }}</span>
-      <span class="delta" [class.up]="summary.applicationsDelta > 0">
-        {{ t().dashboard.applicationsDelta(summary.applicationsDelta) }}
+      <span class="label">{{ t().dashboard.applications(metrics.periodDays) }}</span>
+      <span class="value">{{ metrics.applications }}</span>
+      <span class="delta" [class.up]="metrics.applications > metrics.previousApplications">
+        {{
+          t().dashboard.applicationsDelta(
+            metrics.applications - metrics.previousApplications,
+            metrics.periodDays
+          )
+        }}
       </span>
     </div>
     <div class="card kpi">
       <span class="label">{{ t().dashboard.responseRate }}</span>
-      <span class="value">{{ summary.responseRate | percent: '1.0-0' }}</span>
-      <span class="delta">{{ t().dashboard.responseRateHint }}</span>
+      <span class="value">
+        @if (metrics.responseRate !== null) {
+          {{ metrics.responseRate | percent: '1.0-0' }}
+        } @else {
+          –
+        }
+      </span>
+      <span class="delta">{{ t().dashboard.responseRateHint(metrics.responseWindowDays) }}</span>
     </div>
   }
   <div class="card kpi">
@@ -36,42 +49,70 @@
   </div>
 </div>
 
-@if (store.summary(); as summary) {
-  <div class="row wide">
-    <section class="card panel">
-      <h3>
-        {{ t().dashboard.conversionTitle }}<small>{{ t().dashboard.conversionHint }}</small>
-      </h3>
-      <app-stage-conversion-chart [data]="summary.conversion" />
-    </section>
-    <section class="card panel">
-      <h3>
-        {{ t().dashboard.channelTitle }}<small>{{ t().dashboard.channelHint }}</small>
-      </h3>
-      <app-channel-response-chart [data]="summary.responseByChannel" />
-    </section>
-  </div>
+@switch (store.metrics().status) {
+  @case ('failed') {
+    <div class="alert error" role="alert">
+      <p>{{ metricsError() }}</p>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="store.loadMetrics()">
+        {{ t().dashboard.retry }}
+      </button>
+    </div>
+  }
+  @case ('loaded') {
+    @if (metrics(); as metrics) {
+      <div class="row wide">
+        <section class="card panel">
+          <h3>
+            {{ t().dashboard.conversionTitle }}<small>{{ t().dashboard.conversionHint }}</small>
+          </h3>
+          <app-stage-conversion-chart [data]="metrics.conversion" />
+        </section>
+        <section class="card panel">
+          <h3>
+            {{ t().dashboard.channelTitle }}
+            <small>{{ t().dashboard.channelHint(metrics.responseWindowDays) }}</small>
+          </h3>
+          @if (metrics.responseByChannel.length) {
+            <app-channel-response-chart [data]="metrics.responseByChannel" />
+          } @else {
+            <p class="empty">{{ t().dashboard.noData }}</p>
+          }
+        </section>
+      </div>
 
-  <div class="row thirds">
-    <section class="card panel">
-      <h3>
-        {{ t().dashboard.fitTitle }}<small>{{ t().dashboard.fitHint }}</small>
-      </h3>
-      <app-fit-comparison [fit]="summary.fit" />
-    </section>
-    <section class="card panel">
-      <h3>
-        {{ t().dashboard.dailyTitle }}
-        <small>{{ t().dashboard.dailyHint(summary.newPerDay.length) }}</small>
-      </h3>
-      <app-daily-new-chart [data]="summary.newPerDay" />
-    </section>
-    <section class="card panel">
-      <h3>
-        {{ t().dashboard.coverageTitle }}
-        <small>{{ t().dashboard.coverageHint(summary.coverage.length) }}</small>
-      </h3>
-      <app-cv-coverage [data]="summary.coverage" />
-    </section>
-  </div>
+      <div class="row thirds">
+        <section class="card panel">
+          <h3>
+            {{ t().dashboard.fitTitle }}<small>{{ t().dashboard.fitHint }}</small>
+          </h3>
+          <app-fit-comparison [fit]="metrics.fit" />
+        </section>
+        <section class="card panel">
+          <h3>
+            {{ t().dashboard.dailyTitle }}
+            <small>{{ t().dashboard.dailyHint(metrics.periodDays) }}</small>
+          </h3>
+          @if (metrics.newPerDay.length) {
+            <app-daily-new-chart [data]="metrics.newPerDay" />
+          } @else {
+            <p class="empty">{{ t().dashboard.noData }}</p>
+          }
+        </section>
+        <section class="card panel">
+          <h3>
+            {{ t().dashboard.coverageTitle }}
+            <small>{{ t().dashboard.coverageHint(metrics.coverage.length) }}</small>
+          </h3>
+          @if (metrics.coverage.length) {
+            <app-cv-coverage [data]="metrics.coverage" />
+          } @else {
+            <p class="empty">{{ t().dashboard.noData }}</p>
+          }
+        </section>
+      </div>
+    }
+  }
+  @default {
+    <p class="loading" role="status">{{ t().dashboard.loading }}</p>
+  }
 }

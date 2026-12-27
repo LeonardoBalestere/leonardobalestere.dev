@@ -102,3 +102,26 @@
     color: var(--text-faint);
   }
 }
+
+.loading,
+.empty {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+}
