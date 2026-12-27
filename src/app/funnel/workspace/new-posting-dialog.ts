@@ -145,7 +145,8 @@ const MAX_LENGTH = {
 })
 export class NewPostingDialog {
   /** A Opportunity que ficou no funil e se ela já existia. */
-  readonly registered = output<{ id: string; existing: boolean }>();
+  /** A Opportunity que ficou no funil; `id` nulo quando o funil ainda não a mostra. */
+  readonly registered = output<{ id: string | null; existing: boolean }>();
   readonly closed = output<void>();
 
   private readonly store = inject(FunnelStore);
@@ -219,7 +220,11 @@ export class NewPostingDialog {
       this.errors.set(result.errors);
       return;
     }
-    this.registered.emit({ id: result.id, existing: result.kind === 'existing' });
+    this.registered.emit(
+      result.kind === 'pending'
+        ? { id: null, existing: false }
+        : { id: result.id, existing: result.kind === 'existing' },
+    );
     this.dialog().nativeElement.close();
   }
 }

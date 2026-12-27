@@ -6,7 +6,7 @@ import {
   ListQuery,
   NewPosting,
   Origin,
-  Registration,
+  CatalogRegistration,
   ReminderSettings,
   ReminderSettingsSave,
   Stage,
@@ -16,6 +16,7 @@ import {
 import { createSampleSummary } from './sample-data';
 import { FunnelSession } from './funnel-session';
 import { components, operations } from './funnel-api.contract';
+import { components as CatalogComponents } from './catalog-api.contract';
 
 /** Onde uma Opportunity ficou depois de mudar de Status, como a API respondeu. */
 export interface MovedJob {
@@ -66,13 +67,16 @@ export interface FunnelApi {
   saveReminderSettings(settings: ReminderSettings): Promise<ReminderSettingsSave>;
   /** Descarta por falta de resposta as vagas vencidas (regra 7); responde quais descartou. */
   processDeadlines(): Promise<string[]>;
-  /** Provisório: só o dono adiciona uma vaga à mão (ver HttpFunnelApi.registerPosting). */
-  registerPosting(posting: NewPosting): Promise<Registration>;
+  /** Só o dono adiciona uma vaga à mão, no Catálogo; a Opportunity chega depois. */
+  registerPosting(posting: NewPosting): Promise<CatalogRegistration>;
+  /** A Opportunity da vaga, se o funil já a tem; a lista inteira, sem filtro. */
+  findByPosting(postingId: string): Promise<Job | null>;
 }
 
 // Os formatos da API (/v1) vêm do contrato copiado em contracts/ (`npm run funnel:contract`):
 // uma mudança que quebre o contrato quebra o build, não o navegador.
 type Schemas = components['schemas'];
+type CatalogSchemas = CatalogComponents['schemas'];
 type ApiOpportunity = Schemas['OpportunitySummary'];
 type ApiStatus = Schemas['OpportunityStatus'];
 type ApiDiscardReason = NonNullable<Schemas['DiscardReason']>;
@@ -256,13 +260,13 @@ export class HttpFunnelApi implements FunnelApi {
   }
 
   /**
-   * PROVISÓRIO: o único lugar que chama `POST /v1/opportunities` (ADR 0011 do job-funnel). A fase
-   * 2 tira a operação da v1 e a entrada manual passa ao Catálogo; troque só este método.
-   * Uma vaga à mão entra em To apply, sem avaliação de fit; um link que o funil já tem responde
-   * 200 com a Opportunity existente em vez de 201.
+   * O único lugar que registra uma vaga: `POST /v1/postings`, no Catálogo, a porta de entrada de
+   * toda vaga (ADR 0002 do job-funnel). O Catálogo responde o id da vaga, derivado do link; a
+   * Opportunity aparece no funil quando o Funnel consome o evento, cerca de um segundo depois
+   * (ver FunnelStore.register). Um link que o Catálogo já tem responde 200 em vez de 201.
    */
-  async registerPosting(posting: NewPosting): Promise<Registration> {
-    const body: Schemas['RegisterPostingRequest'] = {
+  async registerPosting(posting: NewPosting): Promise<CatalogRegistration> {
+    const body: CatalogSchemas['RegisterJobPostingRequest'] = {
       title: posting.title,
       company: posting.company,
       url: posting.url,
@@ -275,23 +279,26 @@ export class HttpFunnelApi implements FunnelApi {
       channel: posting.channel || null,
       publishedAt: posting.publishedAt || null,
       terms: posting.terms?.length ? posting.terms : null,
-      postingVersion: 1,
     };
     let status = 0;
     try {
-      const registered = await this.request<Schemas['RegisteredOpportunity']>(
+      const registered = await this.request<CatalogSchemas['RegisteredJobPosting']>(
         'POST',
-        '/v1/opportunities',
+        '/v1/postings',
         body,
         (answered) => (status = answered),
       );
-      return { kind: status === 201 ? 'created' : 'existing', id: registered.id };
+      return { kind: status === 201 ? 'created' : 'existing', postingId: registered.postingId };
     } catch (error) {
       if (error instanceof FunnelApiError && error.status === 400 && error.problem?.errors) {
         return { kind: 'invalid', errors: error.problem.errors };
       }
       throw error;
     }
+  }
+
+  async findByPosting(postingId: string): Promise<Job | null> {
+    return (await this.getJobs()).find((job) => job.postingId === postingId) ?? null;
   }
 
   private async request<T>(
@@ -361,6 +368,7 @@ function toJob(item: ApiOpportunity): Job {
   if (stage !== 'new') history.push({ stage, at: item.statusEnteredAt });
   return {
     id: item.id,
+    postingId: item.postingId,
     title: item.title,
     company: item.company,
     location: item.location,

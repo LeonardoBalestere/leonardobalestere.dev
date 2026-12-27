@@ -66,14 +66,17 @@ npx ng serve -c localstack
 
 **Sign in** goes to the LocalStack Hosted UI; sign in as `owner@example.com` with the `OWNER_PASSWORD` set in job-funnel's `.env`, and `/funnel/signed-in` exchanges the code for the token.
 
-### Funnel API contract
-The funnel's request and response types come from the Funnel API's OpenAPI contract, as job-funnel's ADR 0011 asks. `contracts/funnel-v1.json` is a committed copy of the API's `/openapi/v1.json` (the same document job-funnel's CI publishes as the `openapi-funnel-v1` artifact), and `src/app/funnel/data/funnel-api.contract.ts` is generated from it with `openapi-typescript`. A change that breaks a field the board reads fails `npm run build`.
+### Funnel API contracts
+The funnel's request and response types come from job-funnel's OpenAPI contracts, as its ADR 0011 asks. `contracts/funnel-v1.json` is a committed copy of the Funnel API's `/openapi/v1.json` (the `openapi-funnel-v1` artifact of job-funnel's CI) and `contracts/catalog-v1.json` of the Catalog API's (`openapi-catalog-v1`); `src/app/funnel/data/funnel-api.contract.ts` and `catalog-api.contract.ts` are generated from them with `openapi-typescript`. A change that breaks a field the board reads fails `npm run build`.
 
 ```bash
-npm run funnel:contract                   # copy /openapi/v1.json from the API on http://localhost:5024 and regenerate the types
-FUNNEL_API_URL=https://... npm run funnel:contract   # from another API
-npm run funnel:contract -- --types-only   # regenerate the types from the committed copy
+npm run funnel:contract                   # copy Funnel's /openapi/v1.json from http://localhost:5024 and regenerate the types
+FUNNEL_API_URL=https://... CATALOG_API_URL=https://... npm run funnel:contract   # from other APIs; Catalog only when CATALOG_API_URL is set
+npm run funnel:contract -- --funnel funnel.json --catalog catalog.json            # from files, such as the CI artifacts
+npm run funnel:contract -- --types-only   # regenerate the types from the committed copies
 ```
+
+A posting added by hand goes to Catalog (`POST /v1/postings`, on the same host as Funnel in production); the Opportunity appears once Funnel consumes `PostingCataloged`, about a second later, and the form waits for it by re-reading the list. job-funnel's `docker compose` runs Funnel alone, so adding a posting by hand against a local API needs Catalog running too.
 
 `package.json` overrides `openapi-typescript`'s TypeScript peer range (`^5`) with this project's TypeScript 6; it only uses TypeScript to print the generated file.
 

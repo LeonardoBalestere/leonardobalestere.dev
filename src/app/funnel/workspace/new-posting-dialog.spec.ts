@@ -60,6 +60,14 @@ describe('NewPostingDialog', () => {
     expect(registered).toHaveBeenCalledWith({ id: 'old-id', existing: true });
   });
 
+  it('closes saying the posting is on its way when the funnel does not show it yet', async () => {
+    register.mockResolvedValue({ kind: 'pending' });
+
+    const { registered } = await fillAndSubmit();
+
+    expect(registered).toHaveBeenCalledWith({ id: null, existing: false });
+  });
+
   it("shows the API's field errors next to their fields", async () => {
     register.mockResolvedValue({ kind: 'invalid', errors: { url: ['Link inválido.'] } });
 

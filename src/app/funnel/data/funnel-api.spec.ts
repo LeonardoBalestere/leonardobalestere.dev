@@ -3,6 +3,7 @@ import { FunnelApiError, HttpFunnelApi } from './funnel-api';
 describe('HttpFunnelApi', () => {
   const opportunity = {
     id: '6f1c2d3e-0000-4000-8000-000000000001',
+    postingId: '0123456789abcdef',
     status: 'ToApply',
     discardReason: null,
     title: 'Backend .NET',
@@ -55,6 +56,17 @@ describe('HttpFunnelApi', () => {
     expect(job.history.at(-1)).toEqual({ stage: 'toApply', at: opportunity.statusEnteredAt });
     expect(job.followUpDue).toBe(false);
     expect((calls[0].init?.headers as Record<string, string>)['Authorization']).toBe('Bearer tok');
+  });
+
+  it('finds the Opportunity of a posting in the whole list, unfiltered', async () => {
+    const api = new HttpFunnelApi('http://api', () => 'tok');
+
+    expect((await api.findByPosting('0123456789abcdef'))?.id).toBe(opportunity.id);
+    expect(await api.findByPosting('fedcba9876543210')).toBeNull();
+    expect(calls.map((call) => call.url)).toEqual([
+      'http://api/v1/opportunities',
+      'http://api/v1/opportunities',
+    ]);
   });
 
   it('reads the demonstration anonymously, with no Authorization header', async () => {
@@ -248,7 +260,7 @@ describe('HttpFunnelApi', () => {
     expect((error as FunnelApiError).status).toBe(0);
   });
 
-  describe('registerPosting (provisional)', () => {
+  describe('registerPosting', () => {
     const posting = {
       title: 'Backend .NET',
       company: 'Acme',
@@ -264,24 +276,25 @@ describe('HttpFunnelApi', () => {
       });
     }
 
-    it('sends a Manual posting with no fit assessment and answers 201 as created', async () => {
-      answer(201, { id: 'new-id', postingId: 'abc' });
+    it('sends a Manual posting with no fit assessment to Catalog and answers 201 as created', async () => {
+      answer(201, { postingId: 'abc' });
       const api = new HttpFunnelApi('http://api', () => 'tok');
 
-      expect(await api.registerPosting(posting)).toEqual({ kind: 'created', id: 'new-id' });
+      expect(await api.registerPosting(posting)).toEqual({ kind: 'created', postingId: 'abc' });
 
       const sent = JSON.parse(calls.at(-1)!.init!.body as string);
-      expect(calls.at(-1)!.url).toBe('http://api/v1/opportunities');
+      expect(calls.at(-1)!.url).toBe('http://api/v1/postings');
+      expect(calls.at(-1)!.init!.method).toBe('POST');
       expect(sent).toMatchObject({ origin: 'Manual', workMode: 'Remote', terms: ['C#'] });
       expect(sent.fitScore).toBeUndefined();
       expect(sent.fitReason).toBeUndefined();
     });
 
-    it('answers 200 as the Opportunity the funnel already had', async () => {
-      answer(200, { id: 'old-id', postingId: 'abc' });
+    it('answers 200 as the posting Catalog already had', async () => {
+      answer(200, { postingId: 'abc' });
       const api = new HttpFunnelApi('http://api', () => 'tok');
 
-      expect(await api.registerPosting(posting)).toEqual({ kind: 'existing', id: 'old-id' });
+      expect(await api.registerPosting(posting)).toEqual({ kind: 'existing', postingId: 'abc' });
     });
 
     it('answers a validation problem with the errors by field', async () => {

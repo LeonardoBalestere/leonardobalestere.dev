@@ -57,10 +57,12 @@ export class Workspace {
     void this.store.load();
   }
 
-  /** Abre no kanban a Opportunity que ficou no funil, nova ou a que já existia. */
-  protected showRegistered(registered: { id: string; existing: boolean }): void {
+  /** Abre no kanban a Opportunity que ficou no funil, nova ou a que já existia, ou avisa que vem. */
+  protected showRegistered(registered: { id: string | null; existing: boolean }): void {
     void this.router.navigate(['/funnel/kanban'], {
-      queryParams: { open: registered.id, registered: registered.existing ? 'existing' : 'new' },
+      queryParams: registered.id
+        ? { open: registered.id, registered: registered.existing ? 'existing' : 'new' }
+        : { registered: 'pending' },
     });
   }
 
