@@ -115,6 +115,46 @@ export interface DuplicateCandidate {
 /** Como o dono decide um par: a mesma vaga (juntar) ou vagas diferentes. */
 export type DuplicateDecision = 'merge' | 'distinct';
 
+/** Se uma Mapping Suggestion é sobre a grafia de um termo ou sobre um canal. */
+export type SuggestionKind = 'term' | 'channel';
+
+/**
+ * Uma grafia ou um canal que o Catálogo ainda não conhece, com quantas vagas o trazem e a proposta
+ * da busca: um alvo que já existe ou um nome novo.
+ */
+export interface MappingSuggestion {
+  kind: SuggestionKind;
+  rawValue: string;
+  occurrences: number;
+  suggestedTarget?: { id: string; name: string };
+  suggestedNewName?: string;
+}
+
+/** Como o dono decide uma sugestão: criar (com o nome dado), juntar a um alvo ou ignorar. */
+export type SuggestionDecision =
+  { action: 'approve'; name: string } | { action: 'map'; targetId: string } | { action: 'ignore' };
+
+/** Um termo da taxonomia, como o dono o cura. */
+export interface CuratedTerm {
+  id: string;
+  name: string;
+  category: string;
+  spellings: string[];
+  coverage: CoverageLevel;
+  evidence: string;
+  postings: number;
+}
+
+/** Um canal da taxonomia, com os nomes que já significam ele. */
+export interface CuratedChannel {
+  id: string;
+  name: string;
+  aliases: string[];
+}
+
+/** O que o Catálogo respondeu a uma decisão de curadoria. */
+export type CurationOutcome = 'done' | 'conflict' | 'notFound' | 'invalid';
+
 /** Os prazos do dono, em dias (Reminder Settings no Funnel). */
 export interface ReminderSettings {
   /** Follow-up Period: dias sem notícia até uma vaga em Applied ou Interview pedir follow-up. */
@@ -251,6 +291,6 @@ export interface DashboardMetrics {
 /** O cabeçalho da área de trabalho: a última rodada da busca e o próximo e-mail (de exemplo). */
 export interface DashboardSummary {
   updatedAt: string;
-  lastRun: { at: string; newJobs: number; pendingTerms: number };
+  lastRun: { at: string; newJobs: number };
   reminders: { returnDays: number; nextEmailAt: string };
 }

@@ -1,0 +1,202 @@
+<h2 class="title">{{ text().title }}</h2>
+<p class="hint">{{ store.readOnly() ? text().readOnly : text().hint }}</p>
+
+<p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
+
+@switch (store.curation().status) {
+  @case ('failed') {
+    <div class="alert error" role="alert">
+      <p>{{ text().loadFailed }}</p>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="store.loadCuration()">
+        {{ text().retry }}
+      </button>
+    </div>
+  }
+  @case ('loaded') {
+    @if (loaded(); as state) {
+      <section class="card panel" [attr.aria-label]="text().suggestionsTitle">
+        <h3>
+          {{ text().suggestionsTitle }}<small>{{ text().suggestionsHint }}</small>
+        </h3>
+        @for (suggestion of state.suggestions; track key(suggestion)) {
+          <article class="suggestion" [attr.aria-label]="suggestion.rawValue">
+            <div class="what">
+              <span class="kind">{{ text().kinds[suggestion.kind] }}</span>
+              <b class="raw">{{ suggestion.rawValue }}</b>
+              <span class="count">{{ text().occurrences(suggestion.occurrences) }}</span>
+              <span class="proposal">
+                @if (suggestion.suggestedTarget; as target) {
+                  {{ text().proposesMap(target.name) }}
+                } @else if (suggestion.suggestedNewName; as name) {
+                  {{ text().proposesNew(name) }}
+                } @else {
+                  {{ text().noProposal }}
+                }
+              </span>
+            </div>
+            @if (!store.readOnly()) {
+              <div class="actions">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm accept"
+                  [disabled]="busy() !== null"
+                  (click)="accept(suggestion)"
+                >
+                  @if (suggestion.suggestedTarget; as target) {
+                    {{ text().mapTo(target.name) }}
+                  } @else {
+                    {{ text().createAs(newName(suggestion)) }}
+                  }
+                </button>
+                @if (suggestion.suggestedTarget) {
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm create"
+                    [disabled]="busy() !== null"
+                    (click)="create(suggestion)"
+                  >
+                    {{ text().createAs(newName(suggestion)) }}
+                  </button>
+                }
+                <label class="map">
+                  <span class="sr-only">{{ text().mapLabel(suggestion.rawValue) }}</span>
+                  <select
+                    class="field"
+                    [ngModel]="mapTargets()[key(suggestion)] ?? ''"
+                    (ngModelChange)="setMapTarget(suggestion, $event)"
+                  >
+                    <option value="">{{ text().mapChoose }}</option>
+                    @for (target of targets(suggestion); track target.id) {
+                      <option [value]="target.id">{{ target.name }}</option>
+                    }
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm map-button"
+                  [disabled]="busy() !== null || !mapTargets()[key(suggestion)]"
+                  (click)="map(suggestion)"
+                >
+                  {{ text().map }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm ignore"
+                  [disabled]="busy() !== null"
+                  (click)="ignore(suggestion)"
+                >
+                  {{ text().ignore }}
+                </button>
+              </div>
+            }
+          </article>
+        } @empty {
+          <p class="empty">{{ text().noSuggestions }}</p>
+        }
+      </section>
+
+      <section class="card panel" [attr.aria-label]="text().termsTitle">
+        <h3>
+          {{ text().termsTitle }}<small>{{ text().termsHint }}</small>
+        </h3>
+        @for (term of state.terms; track term.id) {
+          <article class="term" [attr.aria-label]="term.name">
+            <div class="what">
+              <b>{{ term.name }}</b>
+              @if (term.category) {
+                <span class="kind">{{ term.category }}</span>
+              }
+              <span class="count">{{ text().occurrences(term.postings) }}</span>
+              @if (term.spellings.length) {
+                <span class="spellings">{{ term.spellings.join(' · ') }}</span>
+              }
+            </div>
+            @if (store.readOnly()) {
+              <p class="coverage-read">
+                <span [class]="'level ' + term.coverage">{{ t().coverage[term.coverage] }}</span>
+                @if (term.evidence) {
+                  {{ term.evidence }}
+                }
+              </p>
+            } @else {
+              <div class="edit">
+                <label>
+                  <span class="sr-only">{{ text().coverageLabel(term.name) }}</span>
+                  <select
+                    class="field coverage"
+                    [ngModel]="draft(term).coverage"
+                    (ngModelChange)="edit(term, { coverage: $event })"
+                  >
+                    @for (level of levels; track level) {
+                      <option [value]="level">{{ t().coverage[level] }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="evidence">
+                  <span class="sr-only">{{ text().evidenceLabel(term.name) }}</span>
+                  <input
+                    type="text"
+                    class="field"
+                    [placeholder]="text().evidencePlaceholder"
+                    [ngModel]="draft(term).evidence"
+                    (ngModelChange)="edit(term, { evidence: $event })"
+                  />
+                </label>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm save"
+                  [disabled]="busy() !== null || !changed(term)"
+                  (click)="save(term)"
+                >
+                  {{ text().save }}
+                </button>
+                <label>
+                  <span class="sr-only">{{ text().mergeLabel(term.name) }}</span>
+                  <select
+                    class="field merge"
+                    [ngModel]="merging()?.termId === term.id ? merging()!.intoTermId : ''"
+                    (ngModelChange)="startMerge(term, $event)"
+                  >
+                    <option value="">{{ text().mergeChoose }}</option>
+                    @for (other of state.terms; track other.id) {
+                      @if (other.id !== term.id) {
+                        <option [value]="other.id">{{ other.name }}</option>
+                      }
+                    }
+                  </select>
+                </label>
+              </div>
+              @if (merging(); as merging) {
+                @if (merging.termId === term.id) {
+                  <div class="confirm" role="group" [attr.aria-label]="text().mergeConfirmLabel">
+                    <p>{{ text().mergeConfirm(term.name, nameOf(merging.intoTermId)) }}</p>
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm confirm-merge"
+                      [disabled]="busy() !== null"
+                      (click)="confirmMerge()"
+                    >
+                      {{ text().mergeYes }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      (click)="startMerge(term, '')"
+                    >
+                      {{ text().cancel }}
+                    </button>
+                  </div>
+                }
+              }
+            }
+          </article>
+        } @empty {
+          <p class="empty">{{ text().noTerms }}</p>
+        }
+      </section>
+    }
+  }
+  @default {
+    <p class="empty" role="status">{{ text().loading }}</p>
+  }
+}

@@ -1,6 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
+  CoverageLevel,
+  CuratedChannel,
+  CuratedTerm,
+  CurationOutcome,
   DashboardMetrics,
+  MappingSuggestion,
+  SuggestionDecision,
   DashboardSummary,
   DiscardReason,
   Job,
@@ -80,6 +86,15 @@ export type MetricsState =
   | { status: 'failed'; error: LoadError }
   | { status: 'loaded'; metrics: DashboardMetrics };
 
+export type CurationState =
+  | { status: 'idle' | 'loading' | 'failed' }
+  | {
+      status: 'loaded';
+      suggestions: MappingSuggestion[];
+      terms: CuratedTerm[];
+      channels: CuratedChannel[];
+    };
+
 export type DuplicatesState =
   | { status: 'idle' | 'loading' | 'failed' }
   | { status: 'loaded'; candidates: DuplicateCandidate[] };
@@ -113,6 +128,13 @@ export class FunnelStore {
   readonly highlightLate = signal(false);
   /** Os pares de possíveis duplicatas que o Catálogo espera o dono decidir. */
   readonly duplicates = signal<DuplicatesState>({ status: 'idle' });
+  /** A taxonomia do Catálogo e as sugestões que esperam o dono; lidas com o quadro. */
+  readonly curation = signal<CurationState>({ status: 'idle' });
+  /** Quantas grafias e canais esperam curadoria; nulo enquanto não se sabe. */
+  readonly pendingSuggestions = computed(() => {
+    const state = this.curation();
+    return state.status === 'loaded' ? state.suggestions.length : null;
+  });
   /** Os números do painel, do serviço Dashboard; lidos quando o painel abre. */
   readonly metrics = signal<MetricsState>({ status: 'idle' });
 
@@ -142,6 +164,7 @@ export class FunnelStore {
         this.summary.set(summary);
         this.loadError.set(null);
         void this.loadReminderSettings();
+        void this.loadCuration();
       },
       (error: unknown) => {
         this.loading = undefined;
@@ -204,6 +227,12 @@ export class FunnelStore {
       getTransitions: guard(api.getTransitions),
       getSummary: guard(api.getSummary),
       getDashboard: guard(api.getDashboard),
+      getSuggestions: guard(api.getSuggestions),
+      decideSuggestion: guard(api.decideSuggestion),
+      getTerms: guard(api.getTerms),
+      getChannels: guard(api.getChannels),
+      setCoverage: guard(api.setCoverage),
+      mergeTerms: guard(api.mergeTerms),
       moveJob: guard(api.moveJob),
       saveNotes: guard(api.saveNotes),
       recordFollowUp: guard(api.recordFollowUp),
@@ -348,6 +377,52 @@ export class FunnelStore {
     } catch (error) {
       this.metrics.set({ status: 'failed', error: this.loadErrorOf(error) });
     }
+  }
+
+  /** Lê as sugestões, os termos e os canais; os já lidos ficam enquanto a nova leitura não chega. */
+  async loadCuration(): Promise<void> {
+    if (this.curation().status !== 'loaded') this.curation.set({ status: 'loading' });
+    try {
+      const [suggestions, terms, channels] = await Promise.all([
+        this.api.getSuggestions(),
+        this.api.getTerms(),
+        this.api.getChannels(),
+      ]);
+      this.curation.set({ status: 'loaded', suggestions, terms, channels });
+    } catch {
+      this.curation.set({ status: 'failed' });
+    }
+  }
+
+  /** Decide uma sugestão e relê a curadoria; responde 'failed' se a API não chegou a responder. */
+  decideSuggestion(
+    suggestion: MappingSuggestion,
+    decision: SuggestionDecision,
+  ): Promise<CurationOutcome | 'failed'> {
+    return this.curate(() => this.api.decideSuggestion(suggestion, decision));
+  }
+
+  setCoverage(
+    termId: string,
+    coverage: CoverageLevel,
+    evidence: string,
+  ): Promise<CurationOutcome | 'failed'> {
+    return this.curate(() => this.api.setCoverage(termId, coverage, evidence));
+  }
+
+  mergeTerms(termId: string, intoTermId: string): Promise<CurationOutcome | 'failed'> {
+    return this.curate(() => this.api.mergeTerms(termId, intoTermId));
+  }
+
+  private async curate(write: () => Promise<CurationOutcome>): Promise<CurationOutcome | 'failed'> {
+    let outcome: CurationOutcome;
+    try {
+      outcome = await write();
+    } catch {
+      return 'failed';
+    }
+    await this.loadCuration();
+    return outcome;
   }
 
   async loadDuplicates(): Promise<void> {
