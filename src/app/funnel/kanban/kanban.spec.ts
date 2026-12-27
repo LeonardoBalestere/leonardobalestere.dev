@@ -3,7 +3,8 @@ import { provideRouter } from '@angular/router';
 import { Kanban } from './kanban';
 import { FUNNEL_API, FunnelApi } from '../data/funnel-api';
 import { FunnelStore } from '../data/funnel-store';
-import { aJob, fakeFunnelApi } from '../data/funnel-testing';
+import { aJob, fakeFunnelApi, fakeLive } from '../data/funnel-testing';
+import { FUNNEL_LIVE } from '../data/funnel-live';
 import { Stage } from '../funnel.models';
 
 describe('Kanban', () => {
@@ -312,5 +313,37 @@ describe('Kanban', () => {
       expect(card.stage).toBe('interview');
       expect(card.discardReason).toBeUndefined();
     });
+  });
+
+  it('shows new Opportunities as they arrive: highlighted in New, counted, and announced', async () => {
+    const live = fakeLive();
+    let jobs = [aJob({ id: 'old', company: 'Old Co' })];
+    TestBed.configureTestingModule({
+      imports: [Kanban],
+      providers: [
+        provideRouter([]),
+        { provide: FUNNEL_API, useValue: fakeFunnelApi([], { getJobs: async () => jobs }) },
+        { provide: FUNNEL_LIVE, useValue: live.live },
+      ],
+    });
+    const store = TestBed.inject(FunnelStore);
+    store.liveWaits = { batchMs: 0, highlightMs: 1_000 };
+    await store.load();
+    const fixture = TestBed.createComponent(Kanban);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    jobs = [aJob({ id: 'a', company: 'New Co' }), aJob({ id: 'b' }), ...jobs];
+    live.created('a');
+    live.created('b');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const newColumn = root.querySelector('section[aria-label="Nova"]')!;
+    expect(newColumn.querySelector('h3 .n')!.textContent).toBe('3');
+    expect(root.querySelectorAll('article.fresh').length).toBe(2);
+    expect(root.querySelector('article.fresh .fresh-tag')!.textContent).toContain('nova');
+    expect(root.querySelector('.toast')!.textContent).toContain('2 vagas novas chegaram');
   });
 });

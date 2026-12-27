@@ -1,3 +1,4 @@
+import { FunnelLive, LiveHandlers } from './funnel-live';
 import { FunnelApi } from './funnel-api';
 import { createSampleSummary } from './sample-data';
 import { DashboardMetrics, Job } from '../funnel.models';
@@ -88,5 +89,28 @@ export function fakeFunnelApi(
     saveReminderSettings: async (settings) => ({ kind: 'saved', settings }),
     processDeadlines: async () => [],
     ...overrides,
+  };
+}
+
+/** Um hub falso: o teste manda mensagens e derruba ou religa a conexão. */
+export function fakeLive() {
+  let handlers: LiveHandlers | null = null;
+  let closed = false;
+  const live: FunnelLive = {
+    connect: (given) => {
+      handlers = given;
+      return () => {
+        closed = true;
+      };
+    },
+  };
+  return {
+    live,
+    get connected() {
+      return handlers !== null && !closed;
+    },
+    created: (opportunityId: string, postingId = 'p-' + opportunityId) =>
+      handlers?.created({ opportunityId, postingId }),
+    reconnected: () => handlers?.reconnected(),
   };
 }

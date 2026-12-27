@@ -20,6 +20,7 @@ import {
   Stage,
   Transition,
 } from '../funnel.models';
+import { FUNNEL_LIVE } from './funnel-live';
 import { FUNNEL_API, FunnelApi, FunnelApiError, MovedJob } from './funnel-api';
 import { FunnelSession } from './funnel-session';
 
@@ -105,6 +106,11 @@ export class FunnelStore {
   /** O dono tinha entrado quando o funil abriu; sem isso, o quadro é a demonstração. */
   private readonly owner = this.session.signedIn;
   private readonly api = this.guarded(inject(FUNNEL_API));
+  private readonly live = inject(FUNNEL_LIVE);
+  private stopLive?: () => void;
+  private readonly pendingArrivals = new Set<string>();
+  private arrivalTimer?: ReturnType<typeof setTimeout>;
+  private arrivalCount = 0;
   private loading?: Promise<void>;
 
   /** A demonstração, para quem não entrou: a API recusa escritas anônimas. */
@@ -151,6 +157,13 @@ export class FunnelStore {
 
   readonly newJobsCount = computed(() => this.jobs().filter((job) => job.stage === 'new').length);
 
+  /** As vagas que acabaram de chegar ao vivo; o kanban as destaca por `liveWaits.highlightMs`. */
+  readonly arrived = signal<ReadonlySet<string>>(new Set());
+  /** A última leva que chegou ao vivo; `seq` distingue duas levas do mesmo tamanho. */
+  readonly arrival = signal<{ count: number; seq: number } | null>(null);
+  /** Quanto juntar mensagens antes de reler a lista, e quanto tempo o destaque dura. */
+  liveWaits = { batchMs: 500, highlightMs: 8000 };
+
   /** Carrega uma vez; se falhar, diz por quê e deixa tentar de novo. */
   load(): Promise<void> {
     if (this.demo && this.session.ended) {
@@ -165,6 +178,7 @@ export class FunnelStore {
         this.loadError.set(null);
         void this.loadReminderSettings();
         void this.loadCuration();
+        this.startLive();
       },
       (error: unknown) => {
         this.loading = undefined;
@@ -179,6 +193,40 @@ export class FunnelStore {
     const request = ++this.listRequest;
     const jobs = await this.api.getJobs(this.query());
     if (request === this.listRequest) this.jobs.set(jobs);
+  }
+
+  /**
+   * Conecta ao hub do Funnel uma vez, com o quadro carregado: cada vaga nova relê a lista (o hub
+   * manda só o id) e fica destacada. Se a conexão cai, o quadro segue sem ela e, quando ela volta,
+   * relê a lista, porque o que chegou nesse meio-tempo não é repetido.
+   */
+  private startLive(): void {
+    if (this.stopLive) return;
+    this.stopLive = this.live.connect({
+      created: (message) => {
+        this.pendingArrivals.add(message.opportunityId);
+        clearTimeout(this.arrivalTimer);
+        this.arrivalTimer = setTimeout(() => void this.takeArrivals(), this.liveWaits.batchMs);
+      },
+      reconnected: () => void this.reload().catch(() => undefined),
+    });
+  }
+
+  private async takeArrivals(): Promise<void> {
+    const ids = [...this.pendingArrivals];
+    this.pendingArrivals.clear();
+    try {
+      await this.reload();
+    } catch {
+      return;
+    }
+    this.arrived.update((arrived) => new Set([...arrived, ...ids]));
+    this.arrival.set({ count: ids.length, seq: ++this.arrivalCount });
+    setTimeout(
+      () =>
+        this.arrived.update((arrived) => new Set([...arrived].filter((id) => !ids.includes(id)))),
+      this.liveWaits.highlightMs,
+    );
   }
 
   /** Muda o filtro, a busca ou a ordem e relê a lista; responde por que falhou, se falhou. */

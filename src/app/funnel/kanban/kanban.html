@@ -74,6 +74,7 @@
             [job]="job"
             [late]="store.isLate(job)"
             [highlight]="store.highlightLate()"
+            [fresh]="store.arrived().has(job.id)"
             (dragstart)="onDragStart($event, job)"
             (dragend)="onDragEnd()"
             (open)="open(job)"
