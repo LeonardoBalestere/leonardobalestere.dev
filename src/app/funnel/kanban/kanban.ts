@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FunnelStore } from '../data/funnel-store';
 import {
@@ -83,6 +83,14 @@ export class Kanban implements OnDestroy {
   );
 
   constructor() {
+    // Avisa cada leva que chega ao vivo enquanto o kanban está aberto, não as de antes.
+    const seen = untracked(this.store.arrival)?.seq ?? 0;
+    effect(() => {
+      const arrival = this.store.arrival();
+      if (arrival && arrival.seq > seen) {
+        untracked(() => this.showToast(this.t().kanban.arrived(arrival.count)));
+      }
+    });
     // ?open=<id> abre uma Opportunity assim que a lista a tiver (ex.: depois de adicionar uma vaga).
     const route = inject(ActivatedRoute);
     const router = inject(Router);

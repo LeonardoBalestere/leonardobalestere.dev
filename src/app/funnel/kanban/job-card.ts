@@ -15,6 +15,7 @@ export function fitLevel(fit: number): 'high' | 'mid' | 'low' {
       role="button"
       tabindex="0"
       [class.late]="late() && highlight()"
+      [class.fresh]="fresh()"
       (click)="open.emit()"
       (keydown.enter)="open.emit()"
       (keydown.space)="$event.preventDefault(); open.emit()"
@@ -23,6 +24,9 @@ export function fitLevel(fit: number): 'high' | 'mid' | 'low' {
         <div>
           <h4>{{ job().title }}</h4>
           <span class="company">{{ job().company }}</span>
+          @if (fresh()) {
+            <span class="fresh-tag">{{ t().kanban.fresh }}</span>
+          }
         </div>
         @if (job().fit !== null) {
           <span class="fit" [class]="fitClass()">{{ job().fit }}</span>
@@ -75,6 +79,33 @@ export function fitLevel(fit: number): 'high' | 'mid' | 'low' {
     .card-body.late {
       border-color: var(--amber);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 20%, transparent);
+    }
+    .card-body.fresh {
+      border-color: var(--green);
+      animation: arrive 1.2s ease-out;
+    }
+    .fresh-tag {
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--green);
+      background: color-mix(in srgb, var(--green) 14%, transparent);
+    }
+    @keyframes arrive {
+      from {
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 35%, transparent);
+      }
+      to {
+        box-shadow: 0 0 0 0 transparent;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card-body.fresh {
+        animation: none;
+      }
     }
     .top {
       display: flex;
@@ -160,6 +191,8 @@ export class JobCard {
   readonly job = input.required<Job>();
   readonly late = input(false);
   readonly highlight = input(false);
+  /** Chegou ao vivo agora há pouco. */
+  readonly fresh = input(false);
   readonly open = output<void>();
 
   protected readonly t = injectFunnelText();
