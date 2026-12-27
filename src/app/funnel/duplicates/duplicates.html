@@ -1,0 +1,78 @@
+<h2 class="title">{{ text().title }}</h2>
+<p class="hint">{{ store.readOnly() ? text().readOnly : text().hint }}</p>
+
+<p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
+
+@switch (store.duplicates().status) {
+  @case ('failed') {
+    <div class="alert error" role="alert">
+      <p>{{ text().loadFailed }}</p>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="store.loadDuplicates()">
+        {{ text().retry }}
+      </button>
+    </div>
+  }
+  @case ('loaded') {
+    @for (candidate of candidates(); track candidate.id) {
+      <article
+        class="card pair"
+        [attr.aria-label]="candidate.new.company + ' · ' + candidate.new.title"
+      >
+        <span class="detected">{{ text().detectedAt(date(candidate.detectedAt)) }}</span>
+        <div class="sides">
+          @for (side of postings(candidate); track side.posting.postingId) {
+            <section class="side">
+              <span class="label">{{ side.label }}</span>
+              <h3>{{ side.posting.title }}</h3>
+              <p class="company">{{ side.posting.company }}</p>
+              <p class="meta">
+                {{ t().workModes[side.posting.workMode] }}
+                @if (side.posting.location) {
+                  · {{ side.posting.location }}
+                }
+                @if (side.posting.level) {
+                  · {{ side.posting.level }}
+                }
+              </p>
+              <p class="meta">
+                {{ t().origins[side.posting.origin] }}
+                @if (side.posting.channel) {
+                  · {{ side.posting.channel }}
+                }
+                · {{ text().catalogedAt(date(side.posting.catalogedAt)) }}
+              </p>
+              <a class="link" [href]="side.posting.url" target="_blank" rel="noopener noreferrer">
+                {{ text().open }} ↗
+              </a>
+              <code class="url">{{ side.posting.url }}</code>
+            </section>
+          }
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            [disabled]="store.readOnly() || deciding() === candidate.id"
+            [title]="text().mergeHint"
+            (click)="decide(candidate, 'merge')"
+          >
+            {{ text().merge }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            [disabled]="store.readOnly() || deciding() === candidate.id"
+            (click)="decide(candidate, 'distinct')"
+          >
+            {{ text().distinct }}
+          </button>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty">{{ text().empty }}</p>
+    }
+  }
+  @default {
+    <p class="empty">{{ text().loading }}</p>
+  }
+}

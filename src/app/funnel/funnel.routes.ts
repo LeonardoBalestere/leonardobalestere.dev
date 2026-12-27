@@ -28,6 +28,10 @@ export default [
             path: 'kanban',
             loadComponent: () => import('./kanban/kanban').then((m) => m.Kanban),
           },
+          {
+            path: 'duplicates',
+            loadComponent: () => import('./duplicates/duplicates').then((m) => m.Duplicates),
+          },
         ],
       },
     ],

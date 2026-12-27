@@ -75,6 +75,11 @@
         <span class="count">{{ store.newJobsCount() }}</span>
       }
     </a>
+    @if (session.signedIn) {
+      <a routerLink="duplicates" routerLinkActive="active" ariaCurrentWhenActive="page">
+        {{ t().duplicates.tab }}
+      </a>
+    }
   </nav>
 
   @if (!store.loadError()) {

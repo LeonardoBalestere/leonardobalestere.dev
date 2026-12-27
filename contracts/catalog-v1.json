@@ -55,10 +55,198 @@
           }
         }
       }
+    },
+    "/v1/duplicate-candidates": {
+      "get": {
+        "tags": ["Duplicate candidates"],
+        "summary": "Lists the pending duplicate candidates, newest first, with both postings",
+        "description": "A candidate pairs a new posting with an existing one whose company and title match once normalized (case, accents, punctuation and spacing ignored) under a different link. Nothing is merged until the owner decides.",
+        "operationId": "ListDuplicateCandidates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateCandidateList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/duplicate-candidates/{id}/merge": {
+      "post": {
+        "tags": ["Duplicate candidates"],
+        "summary": "Merges the pair: the existing posting survives and the new one becomes its alias",
+        "description": "Catalog publishes PostingRecataloged for the survivor, with its aliases; Funnel keeps the opportunity further along and discards the other with reason Duplicate. Resubmitting the alias's link changes nothing. 409 when the candidate was decided before or one of its postings was merged meanwhile.",
+        "operationId": "MergeDuplicateCandidate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedDuplicate"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/duplicate-candidates/{id}/distinct": {
+      "post": {
+        "tags": ["Duplicate candidates"],
+        "summary": "Closes the pair as two different postings; it does not come back",
+        "operationId": "MarkDuplicateCandidateDistinct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "DuplicateCandidateList": {
+        "required": ["items"],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuplicateCandidateView"
+            }
+          }
+        }
+      },
+      "DuplicateCandidateView": {
+        "required": ["id", "detectedAt", "existing", "new"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "detectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "existing": {
+            "$ref": "#/components/schemas/DuplicatePostingView"
+          },
+          "new": {
+            "$ref": "#/components/schemas/DuplicatePostingView"
+          }
+        },
+        "description": "A pending candidate: the posting Catalog had and the new one that matches it."
+      },
+      "DuplicatePostingView": {
+        "required": [
+          "postingId",
+          "title",
+          "company",
+          "url",
+          "location",
+          "workMode",
+          "level",
+          "channel",
+          "origin",
+          "publishedAt",
+          "catalogedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "postingId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "location": {
+            "type": "string"
+          },
+          "workMode": {
+            "$ref": "#/components/schemas/WorkMode"
+          },
+          "level": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "publishedAt": {
+            "type": ["null", "string"],
+            "format": "date"
+          },
+          "catalogedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A posting's display fields, enough to tell two postings apart."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -89,9 +277,43 @@
           }
         }
       },
+      "MergedDuplicate": {
+        "required": ["survivorPostingId", "aliasPostingId"],
+        "type": "object",
+        "properties": {
+          "survivorPostingId": {
+            "type": "string"
+          },
+          "aliasPostingId": {
+            "type": "string"
+          }
+        },
+        "description": "The posting that survived the merge and the id that became its alias."
+      },
       "Origin": {
         "enum": ["AutomatedSearch", "EmailAlert", "Manual"],
         "description": "The way a Job Posting entered the system."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          }
+        }
       },
       "RegisteredJobPosting": {
         "required": ["postingId"],
@@ -170,6 +392,9 @@
   "tags": [
     {
       "name": "Postings"
+    },
+    {
+      "name": "Duplicate candidates"
     }
   ]
 }

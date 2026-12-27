@@ -83,6 +83,38 @@ export type Registration =
   | { kind: 'invalid'; errors: RegistrationErrors }
   | { kind: 'pending' };
 
+/** Uma vaga de um par de possíveis duplicatas, com o que basta para distinguir as duas. */
+export interface DuplicatePosting {
+  postingId: string;
+  title: string;
+  company: string;
+  url: string;
+  location: string;
+  workMode: WorkMode;
+  level: string;
+  channel: string;
+  origin: Origin;
+  /** AAAA-MM-DD */
+  publishedAt?: string;
+  /** ISO 8601; quando o Catálogo recebeu a vaga. */
+  catalogedAt: string;
+}
+
+/**
+ * Um Duplicate Candidate pendente do Catálogo: a vaga que ele já tinha e a nova, com empresa e
+ * título equivalentes sob outro link. Juntar mantém a que já existia; a nova vira um alias.
+ */
+export interface DuplicateCandidate {
+  id: string;
+  /** ISO 8601 */
+  detectedAt: string;
+  existing: DuplicatePosting;
+  new: DuplicatePosting;
+}
+
+/** Como o dono decide um par: a mesma vaga (juntar) ou vagas diferentes. */
+export type DuplicateDecision = 'merge' | 'distinct';
+
 /** Os prazos do dono, em dias (Reminder Settings no Funnel). */
 export interface ReminderSettings {
   /** Follow-up Period: dias sem notícia até uma vaga em Applied ou Interview pedir follow-up. */
