@@ -21,10 +21,96 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/duplicate-candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the pending duplicate candidates, newest first, with both postings
+     * @description A candidate pairs a new posting with an existing one whose company and title match once normalized (case, accents, punctuation and spacing ignored) under a different link. Nothing is merged until the owner decides.
+     */
+    get: operations['ListDuplicateCandidates'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/duplicate-candidates/{id}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Merges the pair: the existing posting survives and the new one becomes its alias
+     * @description Catalog publishes PostingRecataloged for the survivor, with its aliases; Funnel keeps the opportunity further along and discards the other with reason Duplicate. Resubmitting the alias's link changes nothing. 409 when the candidate was decided before or one of its postings was merged meanwhile.
+     */
+    post: operations['MergeDuplicateCandidate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/duplicate-candidates/{id}/distinct': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Closes the pair as two different postings; it does not come back */
+    post: operations['MarkDuplicateCandidateDistinct'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    DuplicateCandidateList: {
+      items: components['schemas']['DuplicateCandidateView'][];
+    };
+    /** @description A pending candidate: the posting Catalog had and the new one that matches it. */
+    DuplicateCandidateView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      detectedAt: string;
+      existing: components['schemas']['DuplicatePostingView'];
+      new: components['schemas']['DuplicatePostingView'];
+    };
+    /** @description A posting's display fields, enough to tell two postings apart. */
+    DuplicatePostingView: {
+      postingId: string;
+      title: string;
+      company: string;
+      /** Format: uri */
+      url: string;
+      location: string;
+      workMode: components['schemas']['WorkMode'];
+      level: string;
+      channel: string;
+      origin: components['schemas']['Origin'];
+      /** Format: date */
+      publishedAt: null | string;
+      /** Format: date-time */
+      catalogedAt: string;
+    };
     HttpValidationProblemDetails: {
       type?: null | string;
       title?: null | string;
@@ -36,11 +122,24 @@ export interface components {
         [key: string]: string[];
       };
     };
+    /** @description The posting that survived the merge and the id that became its alias. */
+    MergedDuplicate: {
+      survivorPostingId: string;
+      aliasPostingId: string;
+    };
     /**
      * @description The way a Job Posting entered the system.
      * @enum {unknown}
      */
     Origin: 'AutomatedSearch' | 'EmailAlert' | 'Manual';
+    ProblemDetails: {
+      type?: null | string;
+      title?: null | string;
+      /** Format: int32 */
+      status?: null | number;
+      detail?: null | string;
+      instance?: null | string;
+    };
     /** @description The posting's id, derived from its link. */
     RegisteredJobPosting: {
       postingId: string;
@@ -124,6 +223,100 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
+        };
+      };
+    };
+  };
+  ListDuplicateCandidates: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DuplicateCandidateList'];
+        };
+      };
+    };
+  };
+  MergeDuplicateCandidate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MergedDuplicate'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  MarkDuplicateCandidateDistinct: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
     };

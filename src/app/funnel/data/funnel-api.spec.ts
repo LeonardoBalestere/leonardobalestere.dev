@@ -311,6 +311,64 @@ describe('HttpFunnelApi', () => {
     });
   });
 
+  describe('duplicate candidates', () => {
+    const view = (postingId: string) => ({
+      postingId,
+      title: 'Backend .NET',
+      company: 'Acme',
+      url: `https://example.com/${postingId}`,
+      location: '',
+      workMode: 'OnSite',
+      level: '',
+      channel: 'LinkedIn',
+      origin: 'EmailAlert',
+      publishedAt: null,
+      catalogedAt: '2026-12-01T10:00:00Z',
+    });
+
+    it("lists the pending pairs from Catalog in the board's terms", async () => {
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return Response.json({
+          items: [
+            { id: 'c1', detectedAt: '2026-12-02T10:00:00Z', existing: view('a'), new: view('b') },
+          ],
+        });
+      });
+      const api = new HttpFunnelApi('http://api', () => 'tok');
+
+      const [pair] = await api.getDuplicates();
+
+      expect(calls[0].url).toBe('http://api/v1/duplicate-candidates');
+      expect(pair.existing.postingId).toBe('a');
+      expect(pair.new).toMatchObject({ postingId: 'b', workMode: 'onSite', origin: 'emailAlert' });
+      expect(pair.new.publishedAt).toBeUndefined();
+    });
+
+    it('merges and answers the id that became an alias; 409 is already decided', async () => {
+      let status = 200;
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return status === 204
+          ? new Response(null, { status })
+          : Response.json({ survivorPostingId: 'a', aliasPostingId: 'b' }, { status });
+      });
+      const api = new HttpFunnelApi('http://api', () => 'tok');
+
+      expect(await api.decideDuplicate('c1', 'merge')).toEqual({
+        kind: 'merged',
+        aliasPostingId: 'b',
+      });
+      expect(calls.at(-1)!.url).toBe('http://api/v1/duplicate-candidates/c1/merge');
+      expect(calls.at(-1)!.init!.method).toBe('POST');
+      status = 204;
+      expect(await api.decideDuplicate('c1', 'distinct')).toEqual({ kind: 'distinct' });
+      expect(calls.at(-1)!.url).toBe('http://api/v1/duplicate-candidates/c1/distinct');
+      status = 409;
+      expect(await api.decideDuplicate('c1', 'merge')).toEqual({ kind: 'alreadyDecided' });
+    });
+  });
+
   it('reads the Transitions oldest first, with Statuses, Actor, reason and voided', async () => {
     vi.stubGlobal('fetch', async () =>
       Response.json({

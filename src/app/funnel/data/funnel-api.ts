@@ -7,6 +7,9 @@ import {
   NewPosting,
   Origin,
   CatalogRegistration,
+  DuplicateCandidate,
+  DuplicateDecision,
+  DuplicatePosting,
   ReminderSettings,
   ReminderSettingsSave,
   Stage,
@@ -71,6 +74,16 @@ export interface FunnelApi {
   registerPosting(posting: NewPosting): Promise<CatalogRegistration>;
   /** A Opportunity da vaga, se o funil já a tem; a lista inteira, sem filtro. */
   findByPosting(postingId: string): Promise<Job | null>;
+  /** Os pares pendentes de possíveis duplicatas no Catálogo, do mais novo ao mais velho. */
+  getDuplicates(): Promise<DuplicateCandidate[]>;
+  /**
+   * Decide um par no Catálogo. Junta mantendo a vaga que já existia e responde o id que virou
+   * alias; `alreadyDecided` quando o par já tinha sido decidido (409).
+   */
+  decideDuplicate(
+    id: string,
+    decision: DuplicateDecision,
+  ): Promise<{ kind: 'merged'; aliasPostingId: string } | { kind: 'distinct' | 'alreadyDecided' }>;
 }
 
 // Os formatos da API (/v1) vêm do contrato copiado em contracts/ (`npm run funnel:contract`):
@@ -301,6 +314,38 @@ export class HttpFunnelApi implements FunnelApi {
     return (await this.getJobs()).find((job) => job.postingId === postingId) ?? null;
   }
 
+  async getDuplicates(): Promise<DuplicateCandidate[]> {
+    const list = await this.request<CatalogSchemas['DuplicateCandidateList']>(
+      'GET',
+      '/v1/duplicate-candidates',
+    );
+    return list.items.map((item) => ({
+      id: item.id,
+      detectedAt: item.detectedAt,
+      existing: toDuplicatePosting(item.existing),
+      new: toDuplicatePosting(item.new),
+    }));
+  }
+
+  async decideDuplicate(
+    id: string,
+    decision: DuplicateDecision,
+  ): Promise<{ kind: 'merged'; aliasPostingId: string } | { kind: 'distinct' | 'alreadyDecided' }> {
+    const path = `/v1/duplicate-candidates/${encodeURIComponent(id)}/${decision}`;
+    try {
+      if (decision === 'distinct') {
+        await this.request<void>('POST', path);
+        return { kind: 'distinct' };
+      }
+      const merged = await this.request<CatalogSchemas['MergedDuplicate']>('POST', path);
+      return { kind: 'merged', aliasPostingId: merged.aliasPostingId };
+    } catch (error) {
+      if (error instanceof FunnelApiError && error.status === 409)
+        return { kind: 'alreadyDecided' };
+      throw error;
+    }
+  }
+
   private async request<T>(
     method: string,
     path: string,
@@ -358,6 +403,22 @@ function toSearchParams(query?: ListQuery): string {
   if (parameters.sort) params.set('sort', parameters.sort);
   const text = params.toString();
   return text ? `?${text}` : '';
+}
+
+function toDuplicatePosting(posting: CatalogSchemas['DuplicatePostingView']): DuplicatePosting {
+  return {
+    postingId: posting.postingId,
+    title: posting.title,
+    company: posting.company,
+    url: posting.url,
+    location: posting.location,
+    workMode: WORK_MODE_FROM_API[posting.workMode],
+    level: posting.level,
+    channel: posting.channel,
+    origin: ORIGIN_FROM_API[posting.origin],
+    publishedAt: posting.publishedAt ?? undefined,
+    catalogedAt: posting.catalogedAt,
+  };
 }
 
 function toJob(item: ApiOpportunity): Job {

@@ -6,6 +6,8 @@ import {
   ListQuery,
   NewPosting,
   Registration,
+  DuplicateCandidate,
+  DuplicateDecision,
   ReminderSettings,
   ReminderSettingsSave,
   Stage,
@@ -71,6 +73,11 @@ export function daysInStage(job: Job, now = Date.now()): number {
   return Math.max(0, Math.round((+startOf(today) - +startOf(last)) / DAY_MS));
 }
 
+/** Os pares de possíveis duplicatas, como a tela os mostra. */
+export type DuplicatesState =
+  | { status: 'idle' | 'loading' | 'failed' }
+  | { status: 'loaded'; candidates: DuplicateCandidate[] };
+
 @Injectable({ providedIn: 'root' })
 export class FunnelStore {
   private readonly session = inject(FunnelSession);
@@ -98,6 +105,8 @@ export class FunnelStore {
   readonly histories = signal<Readonly<Record<string, HistoryState>>>({});
   /** Destaca no kanban as vagas que pedem Follow-up. */
   readonly highlightLate = signal(false);
+  /** Os pares de possíveis duplicatas que o Catálogo espera o dono decidir. */
+  readonly duplicates = signal<DuplicatesState>({ status: 'idle' });
 
   /** Os prazos do Tenant; nulos enquanto não chegam (ou se a leitura falhou). */
   readonly reminderSettings = signal<ReminderSettings | null>(null);
@@ -191,6 +200,8 @@ export class FunnelStore {
       recordFollowUp: guard(api.recordFollowUp),
       registerPosting: guard(api.registerPosting),
       findByPosting: guard(api.findByPosting),
+      getDuplicates: guard(api.getDuplicates),
+      decideDuplicate: guard(api.decideDuplicate),
       getReminderSettings: guard(api.getReminderSettings),
       saveReminderSettings: guard(api.saveReminderSettings),
       processDeadlines: guard(api.processDeadlines),
@@ -317,6 +328,47 @@ export class FunnelStore {
       registration.kind === 'existing' ||
       Date.parse(job.createdAt) < startedAt - FunnelStore.OLDER_THAN_THIS_REGISTRATION_MS;
     return { kind: existing ? 'existing' : 'created', id: job.id };
+  }
+
+  /** Lê os pares pendentes do Catálogo; a demonstração não tem nenhum. */
+  async loadDuplicates(): Promise<void> {
+    if (this.duplicates().status !== 'loaded') this.duplicates.set({ status: 'loading' });
+    try {
+      this.duplicates.set({ status: 'loaded', candidates: await this.api.getDuplicates() });
+    } catch {
+      this.duplicates.set({ status: 'failed' });
+    }
+  }
+
+  /**
+   * Decide um par. Depois de juntar, o Funnel descarta como Duplicate a Opportunity que ficou para
+   * trás ao consumir o evento do Catálogo; a tela espera por isso, como no registro, e relê o quadro.
+   */
+  async decideDuplicate(
+    id: string,
+    decision: DuplicateDecision,
+  ): Promise<'decided' | 'alreadyDecided' | 'failed'> {
+    let result: Awaited<ReturnType<FunnelApi['decideDuplicate']>>;
+    try {
+      result = await this.api.decideDuplicate(id, decision);
+    } catch {
+      return 'failed';
+    }
+    this.duplicates.update((state) =>
+      state.status === 'loaded'
+        ? { ...state, candidates: state.candidates.filter((candidate) => candidate.id !== id) }
+        : state,
+    );
+    if (result.kind === 'alreadyDecided') return 'alreadyDecided';
+    if (result.kind === 'merged') {
+      for (const wait of this.registrationWaits) {
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        const left = await this.api.findByPosting(result.aliasPostingId).catch(() => null);
+        if (!left || left.stage === 'discarded') break;
+      }
+      await this.reload().catch(() => undefined);
+    }
+    return 'decided';
   }
 
   /** As pausas, em ms, antes de cada procura pela Opportunity de uma vaga registrada (~12 s). */
