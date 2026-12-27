@@ -78,6 +78,12 @@ export function fakeFunnelApi(
     getDuplicates: async () => [],
     decideDuplicate: async (_id, decision) =>
       decision === 'merge' ? { kind: 'merged', aliasPostingId: 'p-alias' } : { kind: 'distinct' },
+    getSuggestions: async () => [],
+    decideSuggestion: async () => 'done',
+    getTerms: async () => [],
+    getChannels: async () => [],
+    setCoverage: async () => 'done',
+    mergeTerms: async () => 'done',
     getReminderSettings: async () => ({ followUpDays: 7, noResponseDays: 30 }),
     saveReminderSettings: async (settings) => ({ kind: 'saved', settings }),
     processDeadlines: async () => [],

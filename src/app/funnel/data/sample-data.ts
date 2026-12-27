@@ -20,7 +20,7 @@ export function createSampleSummary(): DashboardSummary {
 
   return {
     updatedAt: daysAgo(0, new Date().getHours(), Math.max(new Date().getMinutes() - 2, 0)),
-    lastRun: { at: daysAgo(0, 7, 41), newJobs: 9, pendingTerms: 2 },
+    lastRun: { at: daysAgo(0, 7, 41), newJobs: 9 },
     reminders: { returnDays: 7, nextEmailAt: nextMonday.toISOString() },
   };
 }

@@ -1,0 +1,155 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.title {
+  margin: 10px 0 0;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  letter-spacing: -0.5px;
+}
+
+.hint,
+.empty,
+.notice:empty {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.notice {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  small {
+    display: block;
+    margin-top: 3px;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-faint);
+  }
+}
+
+.suggestion,
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.kind,
+.count,
+.spellings,
+.proposal {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.kind {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+
+.actions,
+.edit,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  p {
+    margin: 0;
+    font-size: 13px;
+  }
+}
+
+.evidence {
+  flex: 1 1 220px;
+
+  input {
+    width: 100%;
+  }
+}
+
+.coverage-read {
+  margin: 0;
+  font-size: 13px;
+}
+
+.level {
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+
+  &.has {
+    --c: var(--green);
+  }
+  &.partial {
+    --c: var(--blue);
+  }
+  &.toConfirm {
+    --c: var(--amber);
+  }
+  &.gap {
+    --c: var(--red);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

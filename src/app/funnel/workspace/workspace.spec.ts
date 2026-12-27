@@ -70,4 +70,32 @@ describe('Workspace', () => {
     expect(alert.textContent).toContain('Sua sessão terminou');
     expect(alert.querySelector('a')!.getAttribute('href')).toBe('/funnel/login');
   });
+
+  it("links Curation and counts Catalog's pending suggestions", async () => {
+    TestBed.configureTestingModule({
+      imports: [Workspace],
+      providers: [
+        provideRouter([]),
+        {
+          provide: FUNNEL_API,
+          useValue: fakeFunnelApi([], {
+            getSuggestions: async () => [
+              { kind: 'term', rawValue: 'Dot Net', occurrences: 3 },
+              { kind: 'channel', rawValue: 'remotar', occurrences: 1 },
+            ],
+          }),
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(Workspace);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a.curation',
+    )!;
+
+    expect(link.getAttribute('href')).toBe('/curation');
+    expect(link.querySelector('.badge')!.textContent!.trim()).toBe('2');
+  });
 });

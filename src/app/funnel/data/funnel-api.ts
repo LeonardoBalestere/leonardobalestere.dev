@@ -1,7 +1,13 @@
 import { InjectionToken, inject } from '@angular/core';
 import {
   CoverageLevel,
+  CuratedChannel,
+  CuratedTerm,
+  CurationOutcome,
   DashboardMetrics,
+  MappingSuggestion,
+  SuggestionDecision,
+  SuggestionKind,
   DashboardSummary,
   DiscardReason,
   Job,
@@ -90,6 +96,19 @@ export interface FunnelApi {
     id: string,
     decision: DuplicateDecision,
   ): Promise<{ kind: 'merged'; aliasPostingId: string } | { kind: 'distinct' | 'alreadyDecided' }>;
+  /** As grafias e os canais pendentes no Catálogo, dos mais frequentes aos menos. */
+  getSuggestions(): Promise<MappingSuggestion[]>;
+  /** Decide uma sugestão; as vagas que a trazem são recatalogadas. */
+  decideSuggestion(
+    suggestion: Pick<MappingSuggestion, 'kind' | 'rawValue'>,
+    decision: SuggestionDecision,
+  ): Promise<CurationOutcome>;
+  getTerms(): Promise<CuratedTerm[]>;
+  getChannels(): Promise<CuratedChannel[]>;
+  /** Troca a Coverage e a Evidence de um termo de uma vez. */
+  setCoverage(termId: string, coverage: CoverageLevel, evidence: string): Promise<CurationOutcome>;
+  /** Junta `termId` a `intoTermId`, que fica; as grafias de um passam ao outro. */
+  mergeTerms(termId: string, intoTermId: string): Promise<CurationOutcome>;
 }
 
 // Os formatos da API (/v1) vêm do contrato copiado em contracts/ (`npm run funnel:contract`):
@@ -156,6 +175,23 @@ const COVERAGE_FROM_API: Record<CatalogSchemas['Coverage'], CoverageLevel> = {
   Partial: 'partial',
   Unconfirmed: 'toConfirm',
   Gap: 'gap',
+};
+
+const COVERAGE_TO_API: Record<CoverageLevel, CatalogSchemas['Coverage']> = {
+  has: 'Have',
+  partial: 'Partial',
+  toConfirm: 'Unconfirmed',
+  gap: 'Gap',
+};
+
+const KIND_FROM_API: Record<CatalogSchemas['SuggestionKind'], SuggestionKind> = {
+  Term: 'term',
+  Channel: 'channel',
+};
+
+const KIND_TO_API: Record<SuggestionKind, CatalogSchemas['SuggestionKind']> = {
+  term: 'Term',
+  channel: 'Channel',
 };
 
 const ORIGIN_FROM_API: Record<Schemas['Origin'], Origin> = {
@@ -362,6 +398,88 @@ export class HttpFunnelApi implements FunnelApi {
     } catch (error) {
       if (error instanceof FunnelApiError && error.status === 409)
         return { kind: 'alreadyDecided' };
+      throw error;
+    }
+  }
+
+  async getSuggestions(): Promise<MappingSuggestion[]> {
+    const list = await this.request<CatalogSchemas['MappingSuggestionList']>(
+      'GET',
+      '/v1/taxonomy/suggestions',
+    );
+    return list.items.map((item) => ({
+      kind: KIND_FROM_API[item.kind],
+      rawValue: item.rawValue,
+      occurrences: item.occurrences,
+      suggestedTarget:
+        item.suggestedTargetId && item.suggestedTargetName
+          ? { id: item.suggestedTargetId, name: item.suggestedTargetName }
+          : undefined,
+      suggestedNewName: item.suggestedNewName ?? undefined,
+    }));
+  }
+
+  decideSuggestion(
+    suggestion: Pick<MappingSuggestion, 'kind' | 'rawValue'>,
+    decision: SuggestionDecision,
+  ): Promise<CurationOutcome> {
+    const body: CatalogSchemas['SuggestionDecisionRequest'] = {
+      kind: KIND_TO_API[suggestion.kind],
+      rawValue: suggestion.rawValue,
+      action:
+        decision.action === 'approve' ? 'Approve' : decision.action === 'map' ? 'Map' : 'Ignore',
+      targetId: decision.action === 'map' ? decision.targetId : null,
+      name: decision.action === 'approve' ? decision.name : null,
+    };
+    return this.curate('/v1/taxonomy/suggestions/decision', 'POST', body);
+  }
+
+  async getTerms(): Promise<CuratedTerm[]> {
+    const list = await this.request<CatalogSchemas['TermList']>('GET', '/v1/taxonomy/terms');
+    return list.items.map((term) => ({
+      id: term.id,
+      name: term.name,
+      category: term.category,
+      spellings: term.spellings,
+      coverage: COVERAGE_FROM_API[term.coverage],
+      evidence: term.evidence,
+      postings: term.postings,
+    }));
+  }
+
+  async getChannels(): Promise<CuratedChannel[]> {
+    const list = await this.request<CatalogSchemas['ChannelList']>('GET', '/v1/taxonomy/channels');
+    return list.items.map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      aliases: channel.aliases,
+    }));
+  }
+
+  setCoverage(termId: string, coverage: CoverageLevel, evidence: string): Promise<CurationOutcome> {
+    const body: CatalogSchemas['CoverageRequest'] = {
+      coverage: COVERAGE_TO_API[coverage],
+      evidence,
+    };
+    return this.curate(`/v1/taxonomy/terms/${encodeURIComponent(termId)}/coverage`, 'PUT', body);
+  }
+
+  mergeTerms(termId: string, intoTermId: string): Promise<CurationOutcome> {
+    const body: CatalogSchemas['MergeTermsRequest'] = { intoTermId };
+    return this.curate(`/v1/taxonomy/terms/${encodeURIComponent(termId)}/merge`, 'POST', body);
+  }
+
+  /** As recusas esperadas de uma curadoria voltam como resultado; as outras, como erro. */
+  private async curate(path: string, method: string, body: unknown): Promise<CurationOutcome> {
+    try {
+      await this.request<CatalogSchemas['CurationDone']>(method, path, body);
+      return 'done';
+    } catch (error) {
+      if (error instanceof FunnelApiError) {
+        if (error.status === 409) return 'conflict';
+        if (error.status === 404) return 'notFound';
+        if (error.status === 400) return 'invalid';
+      }
       throw error;
     }
   }

@@ -501,4 +501,124 @@ describe('HttpFunnelApi', () => {
       expect(metrics.responseByChannel[0].responses).toBe(1);
     });
   });
+
+  describe('curation', () => {
+    it("reads the suggestions and the terms from Catalog in the board's words", async () => {
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        if (url.endsWith('/suggestions'))
+          return Response.json({
+            items: [
+              {
+                kind: 'Term',
+                rawValue: 'Dot Net',
+                occurrences: 3,
+                suggestedTargetId: 't1',
+                suggestedTargetName: '.NET',
+                suggestedNewName: null,
+              },
+              {
+                kind: 'Channel',
+                rawValue: 'remotar',
+                occurrences: 1,
+                suggestedTargetId: null,
+                suggestedTargetName: null,
+                suggestedNewName: null,
+              },
+            ],
+          });
+        return Response.json({
+          items: [
+            {
+              id: 't1',
+              name: '.NET',
+              category: 'Platform',
+              spellings: ['dotnet'],
+              coverage: 'Unconfirmed',
+              evidence: '',
+              postings: 5,
+              updatedAt: '2026-12-27T08:00:00Z',
+            },
+          ],
+        });
+      });
+      const api = new HttpFunnelApi('http://api', () => 'tok');
+
+      expect(await api.getSuggestions()).toEqual([
+        {
+          kind: 'term',
+          rawValue: 'Dot Net',
+          occurrences: 3,
+          suggestedTarget: { id: 't1', name: '.NET' },
+          suggestedNewName: undefined,
+        },
+        {
+          kind: 'channel',
+          rawValue: 'remotar',
+          occurrences: 1,
+          suggestedTarget: undefined,
+          suggestedNewName: undefined,
+        },
+      ]);
+      const [term] = await api.getTerms();
+      expect(term).toMatchObject({ id: 't1', coverage: 'toConfirm', postings: 5 });
+      expect(calls.map((call) => call.url)).toEqual([
+        'http://api/v1/taxonomy/suggestions',
+        'http://api/v1/taxonomy/terms',
+      ]);
+    });
+
+    it('sends each decision as Catalog reads it and answers its refusals', async () => {
+      let status = 200;
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return Response.json({ id: 't1', recataloged: 2 }, { status });
+      });
+      const api = new HttpFunnelApi('http://api', () => 'tok');
+      const body = () => JSON.parse(String(calls.at(-1)!.init!.body));
+
+      expect(
+        await api.decideSuggestion(
+          { kind: 'term', rawValue: 'Dot Net' },
+          { action: 'map', targetId: 't1' },
+        ),
+      ).toBe('done');
+      expect(calls.at(-1)!.url).toBe('http://api/v1/taxonomy/suggestions/decision');
+      expect(body()).toEqual({
+        kind: 'Term',
+        rawValue: 'Dot Net',
+        action: 'Map',
+        targetId: 't1',
+        name: null,
+      });
+      await api.decideSuggestion(
+        { kind: 'channel', rawValue: 'remotar' },
+        { action: 'approve', name: 'Remotar' },
+      );
+      expect(body()).toMatchObject({
+        kind: 'Channel',
+        action: 'Approve',
+        name: 'Remotar',
+        targetId: null,
+      });
+
+      expect(await api.setCoverage('t 1', 'has', 'Eight years')).toBe('done');
+      expect(calls.at(-1)!.url).toBe('http://api/v1/taxonomy/terms/t%201/coverage');
+      expect(calls.at(-1)!.init!.method).toBe('PUT');
+      expect(body()).toEqual({ coverage: 'Have', evidence: 'Eight years' });
+
+      status = 409;
+      expect(await api.mergeTerms('t2', 't1')).toBe('conflict');
+      expect(calls.at(-1)!.url).toBe('http://api/v1/taxonomy/terms/t2/merge');
+      expect(body()).toEqual({ intoTermId: 't1' });
+      status = 404;
+      expect(
+        await api.decideSuggestion({ kind: 'term', rawValue: 'x' }, { action: 'ignore' }),
+      ).toBe('notFound');
+      status = 400;
+      expect(await api.mergeTerms('t2', 't2')).toBe('invalid');
+      status = 500;
+      await expect(api.mergeTerms('t2', 't1')).rejects.toBeInstanceOf(FunnelApiError);
+    });
+  });
 });

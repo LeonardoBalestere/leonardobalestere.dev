@@ -7,19 +7,18 @@
         <p class="meta">
           <span class="live-dot"></span>
           {{ t().workspace.lastRun(lastRunTime()) }} ·
-          <b>{{ t().workspace.newJobs(summary.lastRun.newJobs) }}</b> ·
-          {{ t().workspace.pendingTerms(summary.lastRun.pendingTerms) }}
+          <b>{{ t().workspace.newJobs(summary.lastRun.newJobs) }}</b>
           <span class="sample" [title]="t().workspace.sampleHint">{{ t().workspace.sample }}</span>
         </p>
       }
     </div>
     <div class="head-actions">
-      <button type="button" class="btn btn-ghost btn-sm" disabled [title]="t().workspace.soon">
+      <a class="btn btn-ghost btn-sm curation" routerLink="curation">
         {{ t().workspace.curation }}
-        @if (store.summary(); as summary) {
-          <span class="badge">{{ summary.lastRun.pendingTerms }}</span>
+        @if (store.pendingSuggestions(); as pending) {
+          <span class="badge" [title]="t().workspace.pendingTerms(pending)">{{ pending }}</span>
         }
-      </button>
+      </a>
       <button
         type="button"
         class="btn btn-ghost btn-sm"
