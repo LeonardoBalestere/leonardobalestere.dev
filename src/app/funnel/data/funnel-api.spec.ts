@@ -285,7 +285,7 @@ describe('HttpFunnelApi', () => {
       const sent = JSON.parse(calls.at(-1)!.init!.body as string);
       expect(calls.at(-1)!.url).toBe('http://api/v1/postings');
       expect(calls.at(-1)!.init!.method).toBe('POST');
-      expect(sent).toMatchObject({ origin: 'Manual', workMode: 'Remote', terms: ['C#'] });
+      expect(sent).toMatchObject({ origin: 'Manual', workMode: 'Remote', terms: [{ spelling: 'C#' }] });
       expect(sent.fitScore).toBeUndefined();
       expect(sent.fitReason).toBeUndefined();
     });
