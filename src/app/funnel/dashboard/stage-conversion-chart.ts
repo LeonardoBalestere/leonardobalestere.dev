@@ -83,7 +83,10 @@ export class StageConversionChart {
     return data.map((row, i) => ({
       ...row,
       width: Math.max((row.reached / top) * 100, 6),
-      next: i < data.length - 1 && row.reached ? data[i + 1].reached / row.reached : null,
+      // O Dashboard conta quem pulou etapas; sem a fração dele, a razão entre as contagens.
+      next:
+        row.toNext ??
+        (i < data.length - 1 && row.reached ? data[i + 1].reached / row.reached : null),
     }));
   });
 }

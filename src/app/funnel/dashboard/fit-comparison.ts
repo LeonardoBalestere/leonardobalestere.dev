@@ -6,17 +6,21 @@ import { injectFunnelText } from '../funnel.i18n';
   template: `
     <div class="pair">
       <div>
-        <span class="big advanced">{{ fit().advanced }}</span>
+        <span class="big advanced">{{ fit().advanced ?? '–' }}</span>
         <span class="label">{{ t().dashboard.fitAdvanced }}</span>
       </div>
       <div>
-        <span class="big">{{ fit().discarded }}</span>
+        <span class="big">{{ fit().discarded ?? '–' }}</span>
         <span class="label">{{ t().dashboard.fitDiscarded }}</span>
       </div>
     </div>
     <div class="scale" aria-hidden="true">
-      <b [style.left.%]="fit().discarded"></b>
-      <b [style.left.%]="fit().advanced"></b>
+      @if (fit().discarded !== null) {
+        <b [style.left.%]="fit().discarded"></b>
+      }
+      @if (fit().advanced !== null) {
+        <b [style.left.%]="fit().advanced"></b>
+      }
     </div>
     <div class="ticks" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
   `,
@@ -77,6 +81,7 @@ import { injectFunnelText } from '../funnel.i18n';
   `,
 })
 export class FitComparison {
-  readonly fit = input.required<{ advanced: number; discarded: number }>();
+  /** Nula onde nenhuma vaga do grupo tem nota. */
+  readonly fit = input.required<{ advanced: number | null; discarded: number | null }>();
   protected readonly t = injectFunnelText();
 }

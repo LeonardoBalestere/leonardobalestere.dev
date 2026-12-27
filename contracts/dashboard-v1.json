@@ -1,0 +1,276 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Job Funnel: Dashboard API",
+    "description": "The metrics of the job search, from what happened in Catalog and Funnel. The demonstration is public and rate-limited.",
+    "version": "v1"
+  },
+  "paths": {
+    "/v1/dashboard/summary": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "The six metrics of the job search",
+        "description": "Conversion and average time per status, response rate per channel, fit of those that advanced against the discarded, new postings per day by origin over the period, and the coverage of the 20 terms postings ask for most. days is the period, 7 to 90, 30 by default.",
+        "operationId": "GetDashboardSummary",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ChannelResponse": {
+        "required": ["channel", "applied", "responses", "rate"],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "applied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "responses": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rate": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "The Opportunities applied to through a Channel longer ago than the Response Window, and how many\nof them were a Response."
+      },
+      "CoveredTerm": {
+        "required": ["termId", "name", "category", "coverage", "postings"],
+        "type": "object",
+        "properties": {
+          "termId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "coverage": {
+            "type": "string"
+          },
+          "postings": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "One of the Terms the postings ask for most, with its Coverage and how many postings ask for it."
+      },
+      "DailyNewPostings": {
+        "required": ["date", "automatedSearch", "emailAlert", "manual"],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "automatedSearch": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "emailAlert": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "manual": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "The postings found on one day (UTC), by origin."
+      },
+      "DashboardSummary": {
+        "required": [
+          "computedAt",
+          "periodDays",
+          "applications",
+          "previousApplications",
+          "responseWindowDays",
+          "responseRate",
+          "conversion",
+          "responseByChannel",
+          "fit",
+          "newPerDay",
+          "coverage"
+        ],
+        "type": "object",
+        "properties": {
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periodDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "applications": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previousApplications": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "responseWindowDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "responseRate": {
+            "type": ["null", "number"],
+            "format": "double"
+          },
+          "conversion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusConversion"
+            }
+          },
+          "responseByChannel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelResponse"
+            }
+          },
+          "fit": {
+            "$ref": "#/components/schemas/FitComparison"
+          },
+          "newPerDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyNewPostings"
+            }
+          },
+          "coverage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoveredTerm"
+            }
+          }
+        },
+        "description": "The six metrics of the job search (docs/domain-model.md, Metrics), over one tenant's Timelines\nand Term Coverage. Voided transitions are already out of the Timelines, so they count in none."
+      },
+      "FitComparison": {
+        "required": ["advanced", "advancedCount", "discarded", "discardedCount"],
+        "type": "object",
+        "properties": {
+          "advanced": {
+            "type": ["null", "number"],
+            "format": "double"
+          },
+          "advancedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "discarded": {
+            "type": ["null", "number"],
+            "format": "double"
+          },
+          "discardedCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "The mean Fit Score of the Opportunities that reached Interview, against that of the discarded\nones; null where none has a score."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Status": {
+        "enum": ["New", "ToApply", "Applied", "Interview", "Offer", "Accepted", "Discarded"],
+        "description": "An Opportunity's Status, as Funnel announces it, in funnel order; Status.Discarded is\noutside the order."
+      },
+      "StatusConversion": {
+        "required": ["status", "reached", "toNext", "averageDays"],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "reached": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toNext": {
+            "type": ["null", "number"],
+            "format": "double"
+          },
+          "averageDays": {
+            "type": ["null", "number"],
+            "format": "double"
+          }
+        },
+        "description": "How many Opportunities reached Status, the fraction of those that reached\nthe next one, and the mean days spent in it by those that left it. The last Status has neither."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Dashboard"
+    }
+  ]
+}

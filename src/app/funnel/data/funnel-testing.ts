@@ -1,6 +1,6 @@
 import { FunnelApi } from './funnel-api';
 import { createSampleSummary } from './sample-data';
-import { Job } from '../funnel.models';
+import { DashboardMetrics, Job } from '../funnel.models';
 
 /** Uma Opportunity para testes; `daysAgo` data a última transição. */
 export function aJob(overrides: Partial<Job> & { daysAgo?: number } = {}): Job {
@@ -31,6 +31,31 @@ export function aJob(overrides: Partial<Job> & { daysAgo?: number } = {}): Job {
   };
 }
 
+/** Os números do painel para testes, como o Dashboard os responde já traduzidos. */
+export function someMetrics(overrides: Partial<DashboardMetrics> = {}): DashboardMetrics {
+  return {
+    computedAt: '2026-12-27T08:00:00Z',
+    periodDays: 30,
+    applications: 12,
+    previousApplications: 9,
+    responseWindowDays: 14,
+    responseRate: 0.25,
+    conversion: [
+      { stage: 'new', reached: 40, avgDays: 1.5 },
+      { stage: 'toApply', reached: 20, avgDays: 2 },
+      { stage: 'applied', reached: 12, avgDays: 8 },
+      { stage: 'interview', reached: 3, avgDays: 5 },
+      { stage: 'offer', reached: 1 },
+      { stage: 'accepted', reached: 0 },
+    ],
+    responseByChannel: [{ channel: 'LinkedIn', rate: 0.25, applied: 8, responses: 2 }],
+    fit: { advanced: 84, discarded: 61 },
+    newPerDay: [{ date: '2026-12-26', automatedSearch: 5, emailAlert: 1, manual: 0 }],
+    coverage: [{ term: '.NET', level: 'has', postings: 30 }],
+    ...overrides,
+  };
+}
+
 /** Uma FunnelApi em memória, que aceita tudo; sobrescreva o que o teste precisa. */
 export function fakeFunnelApi(
   jobs: Job[] = [aJob()],
@@ -41,6 +66,7 @@ export function fakeFunnelApi(
     getNotes: async () => '',
     getTransitions: async () => [],
     getSummary: async () => createSampleSummary(),
+    getDashboard: async () => someMetrics(),
     moveJob: async (_id, stage, discardReason) => ({ stage, discardReason }),
     saveNotes: async () => undefined,
     recordFollowUp: async () => ({

@@ -26,6 +26,31 @@ export class Dashboard {
   protected readonly store = inject(FunnelStore);
   protected readonly t = injectFunnelText();
 
+  /** Os números do Dashboard, quando chegaram; os já lidos ficam enquanto a nova leitura não chega. */
+  protected readonly metrics = computed(() => {
+    const state = this.store.metrics();
+    return state.status === 'loaded' ? state.metrics : null;
+  });
+
+  constructor() {
+    void this.store.loadMetrics();
+  }
+
+  /** Por que os números não chegaram, como o quadro diz. */
+  protected readonly metricsError = computed(() => {
+    const state = this.store.metrics();
+    if (state.status !== 'failed') return '';
+    return state.error === 'rateLimited'
+      ? this.t().workspace.rateLimited
+      : this.t().dashboard.loadFailed;
+  });
+
+  protected time(at: string): string {
+    return new Intl.DateTimeFormat(this.t().locale, { hour: '2-digit', minute: '2-digit' }).format(
+      new Date(at),
+    );
+  }
+
   protected readonly activeJobs = computed(
     () => this.store.jobs().filter((job) => job.stage !== 'discarded').length,
   );

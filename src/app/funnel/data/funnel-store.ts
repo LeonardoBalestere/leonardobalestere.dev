@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
+  DashboardMetrics,
   DashboardSummary,
   DiscardReason,
   Job,
@@ -74,6 +75,11 @@ export function daysInStage(job: Job, now = Date.now()): number {
 }
 
 /** Os pares de possíveis duplicatas, como a tela os mostra. */
+export type MetricsState =
+  | { status: 'idle' | 'loading' }
+  | { status: 'failed'; error: LoadError }
+  | { status: 'loaded'; metrics: DashboardMetrics };
+
 export type DuplicatesState =
   | { status: 'idle' | 'loading' | 'failed' }
   | { status: 'loaded'; candidates: DuplicateCandidate[] };
@@ -107,6 +113,8 @@ export class FunnelStore {
   readonly highlightLate = signal(false);
   /** Os pares de possíveis duplicatas que o Catálogo espera o dono decidir. */
   readonly duplicates = signal<DuplicatesState>({ status: 'idle' });
+  /** Os números do painel, do serviço Dashboard; lidos quando o painel abre. */
+  readonly metrics = signal<MetricsState>({ status: 'idle' });
 
   /** Os prazos do Tenant; nulos enquanto não chegam (ou se a leitura falhou). */
   readonly reminderSettings = signal<ReminderSettings | null>(null);
@@ -195,6 +203,7 @@ export class FunnelStore {
       getNotes: guard(api.getNotes),
       getTransitions: guard(api.getTransitions),
       getSummary: guard(api.getSummary),
+      getDashboard: guard(api.getDashboard),
       moveJob: guard(api.moveJob),
       saveNotes: guard(api.saveNotes),
       recordFollowUp: guard(api.recordFollowUp),
@@ -331,6 +340,16 @@ export class FunnelStore {
   }
 
   /** Lê os pares pendentes do Catálogo; a demonstração não tem nenhum. */
+  /** Lê os números do painel; os já lidos ficam na tela enquanto a nova leitura não chega. */
+  async loadMetrics(): Promise<void> {
+    if (this.metrics().status !== 'loaded') this.metrics.set({ status: 'loading' });
+    try {
+      this.metrics.set({ status: 'loaded', metrics: await this.api.getDashboard() });
+    } catch (error) {
+      this.metrics.set({ status: 'failed', error: this.loadErrorOf(error) });
+    }
+  }
+
   async loadDuplicates(): Promise<void> {
     if (this.duplicates().status !== 'loaded') this.duplicates.set({ status: 'loading' });
     try {

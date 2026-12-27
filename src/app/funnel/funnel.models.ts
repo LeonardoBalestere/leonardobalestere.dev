@@ -200,8 +200,10 @@ export interface Job {
 export interface StageConversion {
   stage: Exclude<Stage, 'discarded'>;
   reached: number;
-  /** Média de dias na etapa; ausente na última. */
+  /** Média de dias na etapa, das que saíram dela; ausente na última ou se nenhuma saiu. */
   avgDays?: number;
+  /** De 0 a 1, das que alcançaram a etapa, quantas alcançaram a seguinte; ausente na última. */
+  toNext?: number;
 }
 
 export interface ChannelResponse {
@@ -209,6 +211,7 @@ export interface ChannelResponse {
   /** 0 a 1 */
   rate: number;
   applied: number;
+  responses: number;
 }
 
 export interface DailyNewJobs {
@@ -222,20 +225,32 @@ export interface DailyNewJobs {
 export interface TermCoverage {
   term: string;
   level: CoverageLevel;
+  /** Quantas vagas pedem o termo. */
+  postings?: number;
 }
 
-/** Projeções prontas entregues pelo serviço Painel. */
+/** Os seis números do painel, calculados pelo serviço Dashboard sobre o período pedido. */
+export interface DashboardMetrics {
+  computedAt: string;
+  periodDays: number;
+  /** Aplicações no período e no período anterior, de mesmo tamanho. */
+  applications: number;
+  previousApplications: number;
+  /** Só contam para a taxa de resposta as aplicadas há mais do que isso. */
+  responseWindowDays: number;
+  /** De 0 a 1; nula se nenhuma aplicação passou da janela. */
+  responseRate: number | null;
+  conversion: StageConversion[];
+  responseByChannel: ChannelResponse[];
+  /** Média da nota de fit; nula se nenhuma vaga do grupo tem nota. */
+  fit: { advanced: number | null; discarded: number | null };
+  newPerDay: DailyNewJobs[];
+  coverage: TermCoverage[];
+}
+
+/** O cabeçalho da área de trabalho: a última rodada da busca e o próximo e-mail (de exemplo). */
 export interface DashboardSummary {
   updatedAt: string;
   lastRun: { at: string; newJobs: number; pendingTerms: number };
-  applications30d: number;
-  applicationsDelta: number;
-  /** Aplicadas há mais de 14 dias que tiveram retorno, de 0 a 1. */
-  responseRate: number;
-  conversion: StageConversion[];
-  responseByChannel: ChannelResponse[];
-  fit: { advanced: number; discarded: number };
-  newPerDay: DailyNewJobs[];
-  coverage: TermCoverage[];
   reminders: { returnDays: number; nextEmailAt: string };
 }
